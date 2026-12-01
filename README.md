@@ -28,9 +28,22 @@ Same goes for using custom repositories.
 
 ## Update?
 
+Brewstore downloads the catalogs again by itself when you open it and the last
+download is 7 hours 30 minutes old or more (`sdmc:/brewstore/cache/catalog.updated`).
+To refresh right away:
+
 - Press X in brewstore
 - Select ``Refresh catalogs``
 - Wait till its done
+
+## Shared libraries
+
+Dynamically linked apps need shared libraries in their own folder or in
+`sdmc:/kaihen/lib`. kaiHEN's release ships its own there (listed in
+`sdmc:/kaihen/system.json`); brewstore never overwrites or removes those.
+Other libraries, such as drako3d, are packages in the store: installing an app
+installs the libraries it needs, and removing the last app that uses a library
+removes the library too.
 
 ## Dev?
 

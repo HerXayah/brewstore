@@ -14,8 +14,12 @@ typedef struct {
     unsigned long long published;
 } ReleaseChoice;
 
-/// Lists release assets, newest first. Returns the count or -1.
-int release_list_assets(const char* repo_url, const char* asset_hint, const char* cache_path,
+/// Lists release assets, newest first. Returns the count or -1. When the
+/// asset_hint contains hint_tag (the release it was resolved from, as an asset
+/// name like "app-v1.2.zip" does), each release is matched with its own tag in
+/// that place, so the other releases of a versioned asset name are found too.
+int release_list_assets(const char* repo_url, const char* asset_hint, const char* hint_tag,
+                        const char* cache_path,
                         ReleaseChoice* out, int max, char* err, size_t err_size);
 
 /// Resolves the newest GitHub release asset for a repository URL. The API

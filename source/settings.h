@@ -25,6 +25,8 @@ typedef struct {
     int list_view;
     bool ignore_sha;
     bool animations;
+    /// Remove a library package even while installed apps still need it.
+    bool force_remove_libraries;
 } AppSettings;
 
 /// Loads settings.json, creating the default file when absent.

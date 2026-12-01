@@ -7,3 +7,6 @@ build/
 BUGS.md
 
 tests/test_catalog
+tests/test_kaihen_libs
+tests/test_extract
+tests/test_version

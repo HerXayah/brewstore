@@ -73,7 +73,8 @@ static int safe_relative(const char* path) {
 
 static int valid_target(const char* target) {
     static const char prefix[] = "sdmc:/switch/";
-    if (strcmp(target, "sdmc:/") == 0 || strcmp(target, "sdmc:/switch") == 0)
+    if (strcmp(target, "sdmc:/") == 0 || strcmp(target, "sdmc:/switch") == 0 ||
+        strcmp(target, HBPKG_LIBRARY_TARGET) == 0 || strcmp(target, HBPKG_SYSTEM_TARGET) == 0)
         return 1;
     if (strncmp(target, prefix, sizeof(prefix) - 1) != 0 || strlen(target) > CATALOG_TARGET_MAX)
         return 0;
@@ -97,6 +98,56 @@ static int plain_asset(const char* name) {
     if (strchr(name, '/') || strchr(name, '\\') || strchr(name, ':') || strstr(name, ".."))
         return 0;
     return 1;
+}
+
+/* A shared library's file name as kaiHEN's loader looks it up: libNAME.so[.N]. */
+static int valid_soname(const char* name) {
+    return strncmp(name, "lib", 3) == 0 && strstr(name, ".so") && plain_asset(name) &&
+           strlen(name) < sizeof(((HbPackage*)0)->provides[0]);
+}
+
+static int parse_provides(const char* json, const jsmntok_t* tokens, int count, int object,
+                          HbPackage* pkg) {
+    if (!json_object_has(json, tokens, count, object, "provides"))
+        return 0;
+    const int array = json_array_get(json, tokens, count, object, "provides");
+    if (array < 0 || tokens[array].size > HBPKG_MAX_PROVIDES)
+        return -1;
+    for (int i = 0; i < tokens[array].size; i++) {
+        const int item = array + 1 + i;
+        if (item >= count || tokens[item].type != JSMN_STRING ||
+            json_token_string_strict(json, &tokens[item], pkg->provides[i],
+                                     sizeof(pkg->provides[i])) != 0 ||
+            !valid_soname(pkg->provides[i]))
+            return -1;
+        pkg->provides_count++;
+    }
+    return 0;
+}
+
+static int parse_extract_only(const char* json, const jsmntok_t* tokens, int count,
+                              int object, HbPackage* pkg) {
+    if (!json_object_has(json, tokens, count, object, "extractOnly"))
+        return 0;
+    const int array = json_array_get(json, tokens, count, object, "extractOnly");
+    if (array < 0 || !tokens[array].size || tokens[array].size > HBPKG_MAX_EXTRACT_ONLY)
+        return -1;
+    for (int i = 0; i < tokens[array].size; i++) {
+        const int item = array + 1 + i;
+        char* path = pkg->extract_only[i];
+        if (item >= count || tokens[item].type != JSMN_STRING ||
+            json_token_string_strict(json, &tokens[item], path, sizeof(pkg->extract_only[i])) != 0)
+            return -1;
+        char trimmed[sizeof(pkg->extract_only[i])];
+        snprintf(trimmed, sizeof(trimmed), "%s", path);
+        const size_t length = strlen(trimmed);
+        if (length && trimmed[length - 1] == '/')
+            trimmed[length - 1] = '\0';
+        if (!safe_relative(trimmed))
+            return -1;
+        pkg->extract_only_count++;
+    }
+    return 0;
 }
 
 static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int object,
@@ -192,6 +243,31 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
     bool shortcut = true;
     if (json_object_get_bool(json, tokens, count, object, "shortcut", &shortcut) == 0)
         pkg->shortcut = shortcut;
+    if (parse_provides(json, tokens, count, object, pkg) != 0)
+        return fail(err, err_size, "invalid provides");
+    if (parse_extract_only(json, tokens, count, object, pkg) != 0)
+        return fail(err, err_size, "invalid extractOnly");
+    bool system = false;
+    if (json_object_get_bool(json, tokens, count, object, "system", &system) == 0)
+        pkg->system = system;
+    /* Library packages install their libraries and nothing else. The system
+     * package takes kaiHEN's libraries and system.json from kaiHEN's release,
+     * so it must name exactly what it extracts. */
+    if (pkg->system) {
+        if (strcmp(pkg->target, HBPKG_SYSTEM_TARGET) != 0 || !pkg->provides_count ||
+            !pkg->extract_only_count)
+            return fail(err, err_size, "a system package needs target " HBPKG_SYSTEM_TARGET
+                                       ", provides and extractOnly");
+    } else if (strcmp(pkg->target, HBPKG_SYSTEM_TARGET) == 0) {
+        return fail(err, err_size, "target " HBPKG_SYSTEM_TARGET " is for kaiHEN's libraries");
+    } else if (pkg->provides_count) {
+        if (strcmp(pkg->target, HBPKG_LIBRARY_TARGET) != 0)
+            return fail(err, err_size, "a library package needs target " HBPKG_LIBRARY_TARGET);
+    } else if (strcmp(pkg->target, HBPKG_LIBRARY_TARGET) == 0) {
+        return fail(err, err_size, "target " HBPKG_LIBRARY_TARGET " needs provides");
+    }
+    if (pkg->provides_count)
+        pkg->shortcut = false;
     return 0;
 }
 

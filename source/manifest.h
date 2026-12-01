@@ -9,6 +9,10 @@
 #define HBPKG_LEGACY_MAX_PACKAGES 1024
 #define HBPKG_MAX_INCLUDES 1024
 #define HB_PACKAGES_SANITY_MAX 20000
+#define HBPKG_MAX_PROVIDES 8
+#define HBPKG_LIBRARY_TARGET "sdmc:/kaihen/lib"
+#define HBPKG_SYSTEM_TARGET "sdmc:/kaihen"
+#define HBPKG_MAX_EXTRACT_ONLY 8
 
 typedef struct {
     char name[64];
@@ -33,6 +37,18 @@ typedef struct {
     bool shortcut;
     bool size_known;
     unsigned long long size;
+    /// Shared libraries (DT_SONAME file names) that this package installs into
+    /// sdmc:/kaihen/lib. A package with any is a library package.
+    char provides[HBPKG_MAX_PROVIDES][64];
+    int provides_count;
+    /// Archive paths (after stripPrefix) to install; everything else in the
+    /// archive is skipped. A path ending in '/' takes that folder.
+    char extract_only[HBPKG_MAX_EXTRACT_ONLY][128];
+    int extract_only_count;
+    /// kaiHEN's own shared libraries, taken from kaiHEN's release into
+    /// sdmc:/kaihen: the one package that may write the files system.json
+    /// lists. It cannot be removed, since every dynamically linked app needs it.
+    bool system;
 } HbPackage;
 
 typedef struct {

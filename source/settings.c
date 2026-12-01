@@ -55,10 +55,10 @@ int settings_save(const char* path, const AppSettings* settings, char* err, size
     if (!file)
         return fail(err, err_size, "cannot create settings.json");
     fprintf(file,
-            "{\n  \"defaultInstallPath\": \"%s\",\n  \"downloadProxy\": \"%s\",\n  \"buttonTheme\": %d,\n  \"listView\": %d,\n  \"ignoreShaMismatch\": %d,\n  \"animations\": %d\n}\n",
+            "{\n  \"defaultInstallPath\": \"%s\",\n  \"downloadProxy\": \"%s\",\n  \"buttonTheme\": %d,\n  \"listView\": %d,\n  \"ignoreShaMismatch\": %d,\n  \"animations\": %d,\n  \"forceRemoveLibraries\": %d\n}\n",
             settings->default_install_path, settings->download_proxy, settings->button_theme,
             settings->list_view ? 1 : 0, settings->ignore_sha ? 1 : 0,
-            settings->animations ? 1 : 0);
+            settings->animations ? 1 : 0, settings->force_remove_libraries ? 1 : 0);
     if (fclose(file) != 0) {
         remove(temporary);
         return fail(err, err_size, "cannot write settings.json");
@@ -79,6 +79,7 @@ int settings_load(const char* path, AppSettings* settings, char* err, size_t err
     settings->list_view = 0;
     settings->ignore_sha = false;
     settings->animations = true;
+    settings->force_remove_libraries = false;
 
     FILE* file = fopen(path, "rb");
     if (!file) {
@@ -158,6 +159,19 @@ int settings_load(const char* path, AppSettings* settings, char* err, size_t err
             memcpy(number, text + tokens[value].start, number_length);
             number[number_length] = '\0';
             settings->animations = atoi(number) != 0;
+            position = value + 1;
+            continue;
+        }
+        if (tokens[key].type == JSMN_STRING && tokens[value].type == JSMN_PRIMITIVE &&
+            (size_t)(tokens[key].end - tokens[key].start) == 20 &&
+            memcmp(text + tokens[key].start, "forceRemoveLibraries", 20) == 0) {
+            char number[8];
+            const size_t number_length = (size_t)(tokens[value].end - tokens[value].start);
+            if (number_length >= sizeof(number))
+                return fail(err, err_size, "forceRemoveLibraries is invalid");
+            memcpy(number, text + tokens[value].start, number_length);
+            number[number_length] = '\0';
+            settings->force_remove_libraries = atoi(number) != 0;
             position = value + 1;
             continue;
         }

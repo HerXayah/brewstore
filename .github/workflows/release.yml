@@ -61,17 +61,10 @@ jobs:
           docker pull "$image"
           docker tag "$image" ounce-devkit:latest
 
-      # minizip, zlib and liblzma are devkitPro's Switch portlibs; the image
-      # carries the Ounce packages, so add them when it lacks them.
+      # The image has the minizip, zlib and liblzma portlibs that brewstore links.
       - name: Build brewstore.nro
         run: |
-          docker run --rm -v "$PWD:/src" -w /src ounce-devkit bash -euo pipefail -c '
-            lib=/opt/devkitpro/portlibs/switch/lib
-            if [ ! -f "$lib/libminizip.a" ] || [ ! -f "$lib/liblzma.a" ]; then
-                dkp-pacman -Sy --needed --noconfirm switch-zlib switch-liblzma
-            fi
-            make -j"$(nproc)"
-          '
+          docker run --rm -v "$PWD:/src" -w /src ounce-devkit bash -euo pipefail -c 'make -j"$(nproc)"'
           test -s brewstore.nro
           mkdir -p dist
           cp brewstore.nro dist/brewstore.nro

@@ -160,6 +160,18 @@ int main(void) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
     }
+    memset(err, 0, sizeof(err));
+    check(catalog_load(FIXTURE_DIR "/library-catalog.json", &catalog_list,
+                       &catalog_stats, err, sizeof(err)) == 0,
+          "library catalogue loads", err);
+    check(catalog_list.count == 1 && catalog_stats.skipped == 3,
+          "only the valid library package kept", NULL);
+    check(catalog_list.count == 1 && catalog_list.items[0].provides_count == 1 &&
+              strcmp(catalog_list.items[0].provides[0], "libdrako3d.so.1") == 0 &&
+              !catalog_list.items[0].shortcut,
+          "library provides parsed", NULL);
+    hb_list_free(&catalog_list);
+
     printf("all tests passed\n");
     return 0;
 }

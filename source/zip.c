@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "zip.h"
 #include "path_safe.h"
+#include "kaihen_libs.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -170,7 +171,28 @@ static int count_extractable(unzFile archive, const char* prefix) {
     return count;
 }
 
+bool zip_filter_allows(const ZipFilter* filter, const char* relative, const char* full) {
+    if (!(filter && filter->system_files) && kaihen_system_file(full))
+        return false; /* kaiHEN's own shared libraries stay as kaiHEN installed them. */
+    if (!filter || !filter->only_count)
+        return true;
+    const size_t length = strlen(relative);
+    for (int i = 0; i < filter->only_count; i++) {
+        const char* only = filter->only[i];
+        const size_t only_length = strlen(only);
+        if (only_length && only[only_length - 1] == '/') {
+            if (strncmp(relative, only, only_length) == 0 ||
+                (length == only_length - 1 && strncmp(relative, only, length) == 0))
+                return true;
+        } else if (strcmp(relative, only) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int zip_extract(const char* archive_path, const char* target, const char* strip_prefix,
+                const ZipFilter* filter,
                 char* err, size_t err_size, ZipProgress progress, void* user) {
     unzFile archive = unzOpen(archive_path);
     if (!archive) {
@@ -281,7 +303,9 @@ int zip_extract(const char* archive_path, const char* target, const char* strip_
                 return -1;
             }
 
-            if (directory) {
+            if (!zip_filter_allows(filter, relative_trimmed, full)) {
+                /* Not part of this package. */
+            } else if (directory) {
                 if (path_mkdirs(full) != 0) {
                     unzClose(archive);
                     set_error(err, err_size, "cannot create target directory");

@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: MIT
+#include "kaihen_libs.h"
+
+#include "json_util.h"
+
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+
+#define SYSTEM_JSON_MAX (64 * 1024)
+#define SYSTEM_FILES_MAX 64
+#define SYSTEM_PATH_MAX 160
+
+#define NRO_HEADER_SIZE 0x40
+#define MOD0_HEADER_SIZE 0x1C
+#define DYN_ENTRIES_MAX 4096
+#define NEEDED_MAX 64
+#define DEPENDENCY_MODULES_MAX 32
+
+#define DT_NULL 0
+#define DT_NEEDED 1
+#define DT_STRTAB 5
+#define DT_STRSZ 10
+
+static char g_system_files[SYSTEM_FILES_MAX][SYSTEM_PATH_MAX];
+static int g_system_count;
+
+static int fail(char* err, size_t err_size, const char* message) {
+    if (err && err_size)
+        snprintf(err, err_size, "%s", message);
+    return -1;
+}
+
+static char* read_text_file(const char* path, size_t max, bool* missing) {
+    *missing = false;
+    FILE* file = fopen(path, "rb");
+    if (!file) {
+        *missing = access(path, F_OK) != 0;
+        return NULL;
+    }
+    char* text = malloc(max + 1);
+    if (!text) {
+        fclose(file);
+        return NULL;
+    }
+    const size_t length = fread(text, 1, max + 1, file);
+    fclose(file);
+    if (length > max) {
+        free(text);
+        return NULL;
+    }
+    text[length] = '\0';
+    return text;
+}
+
+int kaihen_system_load(const char* path, char* err, size_t err_size) {
+    g_system_count = 0;
+    bool missing;
+    char* text = read_text_file(path, SYSTEM_JSON_MAX, &missing);
+    if (!text)
+        return missing ? 0 : fail(err, err_size, "cannot read kaiHEN system.json");
+
+    jsmn_parser parser;
+    jsmn_init(&parser);
+    const int count = jsmn_parse(&parser, text, strlen(text), NULL, 0);
+    jsmntok_t* tokens = count > 0 ? malloc(sizeof(*tokens) * (size_t)count) : NULL;
+    if (!tokens) {
+        free(text);
+        return fail(err, err_size, "invalid kaiHEN system.json");
+    }
+    jsmn_init(&parser);
+    if (jsmn_parse(&parser, text, strlen(text), tokens, (unsigned)count) != count ||
+        tokens[0].type != JSMN_OBJECT) {
+        free(tokens);
+        free(text);
+        return fail(err, err_size, "invalid kaiHEN system.json");
+    }
+
+    const int components = json_array_get(text, tokens, count, 0, "components");
+    int position = components >= 0 ? components + 1 : count;
+    const int component_count = components >= 0 ? tokens[components].size : 0;
+    for (int c = 0; c < component_count && position < count; c++) {
+        const int component = position;
+        position = json_token_skip(tokens, component, count);
+        const int files = json_array_get(text, tokens, count, component, "files");
+        if (files < 0)
+            continue;
+        int file = files + 1;
+        for (int f = 0; f < tokens[files].size && file < count; f++) {
+            char relative[SYSTEM_PATH_MAX];
+            if (json_object_get(text, tokens, count, file, "path",
+                                relative, sizeof(relative)) == 0 &&
+                strncmp(relative, "kaihen/", 7) == 0 && !strstr(relative, "..") &&
+                g_system_count < SYSTEM_FILES_MAX) {
+                snprintf(g_system_files[g_system_count++], SYSTEM_PATH_MAX,
+                         "sdmc:/%.*s", SYSTEM_PATH_MAX - 7, relative);
+            }
+            file = json_token_skip(tokens, file, count);
+        }
+    }
+    free(tokens);
+    free(text);
+    return 0;
+}
+
+bool kaihen_system_file(const char* path) {
+    for (int i = 0; i < g_system_count; i++) {
+        if (strcasecmp(path, g_system_files[i]) == 0)
+            return true;
+    }
+    return false;
+}
+
+static uint32_t le32(const unsigned char* p) {
+    return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
+}
+
+static uint64_t le64(const unsigned char* p) {
+    return (uint64_t)le32(p) | (uint64_t)le32(p + 4) << 32;
+}
+
+static bool read_at(FILE* file, uint64_t offset, void* out, size_t size) {
+    return offset <= (uint64_t)LONG_MAX &&
+           fseek(file, (long)offset, SEEK_SET) == 0 &&
+           fread(out, 1, size, file) == size;
+}
+
+/* An NRO's file is its image (text, rodata, data at their image offsets), so
+ * MOD0 and the dynamic section's DT_STRTAB address are file offsets. Every
+ * read is bounded by the image size from the NRO header. */
+int kaihen_nro_needed(const char* nro, char names[][64], int max) {
+    FILE* file = fopen(nro, "rb");
+    if (!file)
+        return -1;
+    int result = -1;
+    unsigned char header[NRO_HEADER_SIZE];
+    unsigned char mod0[MOD0_HEADER_SIZE];
+    if (!read_at(file, 0, header, sizeof(header)) || memcmp(header + 0x10, "NRO0", 4) != 0)
+        goto done;
+    const uint64_t image_size = le32(header + 0x18);
+    const uint64_t mod0_offset = le32(header + 4);
+    if (mod0_offset + MOD0_HEADER_SIZE > image_size ||
+        !read_at(file, mod0_offset, mod0, sizeof(mod0)) || memcmp(mod0, "MOD0", 4) != 0)
+        goto done;
+    const int64_t dynamic = (int64_t)mod0_offset + (int32_t)le32(mod0 + 4);
+    if (dynamic < 0 || (uint64_t)dynamic >= image_size)
+        goto done;
+
+    uint64_t needed[NEEDED_MAX];
+    int needed_count = 0;
+    uint64_t strtab = 0;
+    uint64_t strsz = 0;
+    bool terminated = false;
+    for (int i = 0; i < DYN_ENTRIES_MAX; i++) {
+        const uint64_t offset = (uint64_t)dynamic + (uint64_t)i * 16;
+        unsigned char entry[16];
+        if (offset + sizeof(entry) > image_size || !read_at(file, offset, entry, sizeof(entry)))
+            goto done;
+        const uint64_t tag = le64(entry);
+        const uint64_t value = le64(entry + 8);
+        if (tag == DT_NULL) {
+            terminated = true;
+            break;
+        }
+        if (tag == DT_NEEDED && needed_count < NEEDED_MAX)
+            needed[needed_count++] = value;
+        else if (tag == DT_STRTAB)
+            strtab = value;
+        else if (tag == DT_STRSZ)
+            strsz = value;
+    }
+    if (!terminated)
+        goto done;
+    if (needed_count &&
+        (!strtab || strtab >= image_size || strsz > image_size - strtab))
+        goto done;
+
+    int written = 0;
+    for (int i = 0; i < needed_count && written < max; i++) {
+        if (needed[i] >= strsz)
+            goto done;
+        char name[64];
+        uint64_t length = strsz - needed[i];
+        if (length > sizeof(name) - 1)
+            length = sizeof(name) - 1;
+        if (!read_at(file, strtab + needed[i], name, (size_t)length))
+            goto done;
+        name[length] = '\0';
+        if (!memchr(name, '\0', (size_t)length))
+            goto done; /* unterminated, or longer than a library name can be */
+        if (!name[0] || strchr(name, '/') || strchr(name, '\\') || strstr(name, ".."))
+            goto done;
+        snprintf(names[written++], 64, "%s", name);
+    }
+    result = written;
+done:
+    fclose(file);
+    return result;
+}
+
+static bool file_in(const char* directory, const char* name, char* out, size_t out_size) {
+    const int written = snprintf(out, out_size, "%s/%s", directory, name);
+    return written > 0 && (size_t)written < out_size && access(out, F_OK) == 0;
+}
+
+static void directory_of(const char* path, char* out, size_t out_size) {
+    snprintf(out, out_size, "%.*s", (int)out_size - 1, path);
+    char* slash = strrchr(out, '/');
+    if (slash)
+        *slash = '\0';
+}
+
+int kaihen_library_needs(const char* const* modules, int module_count, const char* lib_dir,
+                         char names[][64], int max) {
+    /* Breadth-first, as the loader resolves them: a name is looked up in the
+     * module's own directory first, then in lib_dir. */
+    char queue[DEPENDENCY_MODULES_MAX][512];
+    char seen[DEPENDENCY_MODULES_MAX][64];
+    int queued = 0;
+    int seen_count = 0;
+    int written = 0;
+    for (int i = 0; i < module_count && queued < DEPENDENCY_MODULES_MAX; i++)
+        snprintf(queue[queued++], sizeof(queue[0]), "%s", modules[i]);
+    for (int m = 0; m < queued; m++) {
+        char needed[NEEDED_MAX][64];
+        const int count = kaihen_nro_needed(queue[m], needed, NEEDED_MAX);
+        if (count < 0) {
+            if (m == 0)
+                return -1;
+            continue; /* the loader reports an unusable library itself */
+        }
+        char directory[512];
+        directory_of(queue[m], directory, sizeof(directory));
+        const bool in_lib_dir = strcmp(directory, lib_dir) == 0;
+        for (int i = 0; i < count; i++) {
+            bool known = false;
+            for (int s = 0; s < seen_count && !known; s++)
+                known = strcmp(seen[s], needed[i]) == 0;
+            if (known)
+                continue;
+            if (seen_count < DEPENDENCY_MODULES_MAX)
+                memcpy(seen[seen_count++], needed[i], sizeof(seen[0]));
+            char path[512];
+            if (!in_lib_dir && file_in(directory, needed[i], path, sizeof(path))) {
+                if (queued < DEPENDENCY_MODULES_MAX)
+                    snprintf(queue[queued++], sizeof(queue[0]), "%s", path);
+            } else if (written < max) {
+                memcpy(names[written++], needed[i], 64);
+            }
+        }
+    }
+    return written;
+}

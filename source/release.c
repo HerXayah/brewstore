@@ -7,6 +7,7 @@
 #include "github.h"
 #include "http.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -385,7 +386,37 @@ static int copy_release_choice(const char* tag, const char* asset_name, const ch
     return 0;
 }
 
-static int github_release_list(const char* owner, const char* repo, const char* asset_hint,
+/* Strips a "v" before a digit, as the catalogue's {version} does. */
+static const char* tag_version(const char* tag) {
+    return (tag[0] == 'v' || tag[0] == 'V') && isdigit((unsigned char)tag[1]) ? tag + 1 : tag;
+}
+
+static bool replace_once(const char* text, const char* old, const char* new_text,
+                         char* out, size_t out_size) {
+    const char* found = old[0] ? strstr(text, old) : NULL;
+    /* Only a tag that stands on its own: "-1.2.zip", not the 1 in "app1.nro". */
+    if (!found || (found > text && isalnum((unsigned char)found[-1])) ||
+        isalnum((unsigned char)found[strlen(old)]))
+        return false;
+    const int written = snprintf(out, out_size, "%.*s%s%s", (int)(found - text), text, new_text,
+                                 found + strlen(old));
+    return written > 0 && (size_t)written < out_size;
+}
+
+/* The asset name to look for in the release tagged tag: the hint with the
+ * hint's own tag (or its version, without the "v") replaced by this one. */
+static const char* release_hint(const char* hint, const char* hint_tag, const char* tag,
+                                char* out, size_t out_size) {
+    if (!hint || !hint[0] || !hint_tag || !hint_tag[0])
+        return hint;
+    if (replace_once(hint, hint_tag, tag, out, out_size) ||
+        replace_once(hint, tag_version(hint_tag), tag_version(tag), out, out_size))
+        return out;
+    return hint;
+}
+
+static int github_release_list(const char* owner, const char* repo, const char* hint,
+                               const char* hint_tag,
                                const char* cache_path, ReleaseChoice* out, int max,
                                char* err, size_t err_size) {
     char api[512];
@@ -428,6 +459,8 @@ static int github_release_list(const char* owner, const char* repo, const char* 
         const int assets = array_get(json, tokens, count, release_object, "assets");
         if (assets < 0)
             continue;
+        char hint_buffer[128];
+        const char* asset_hint = release_hint(hint, hint_tag, tag, hint_buffer, sizeof(hint_buffer));
         char chosen_name[128] = "", chosen_url[1024] = "", chosen_digest[65] = "";
         char fallback_name[128] = "", fallback_url[1024] = "", fallback_digest[65] = "";
         int position = assets + 1;
@@ -473,7 +506,7 @@ static int github_release_list(const char* owner, const char* repo, const char* 
     return found;
 }
 
-static int gitlab_release_list(const char* project, const char* asset_hint,
+static int gitlab_release_list(const char* project, const char* hint, const char* hint_tag,
                                const char* cache_path, ReleaseChoice* out, int max,
                                char* err, size_t err_size) {
     char api[1024];
@@ -519,6 +552,8 @@ static int gitlab_release_list(const char* project, const char* asset_hint,
         const int links = array_get(json, tokens, count, assets, "links");
         if (links < 0)
             continue;
+        char hint_buffer[128];
+        const char* asset_hint = release_hint(hint, hint_tag, tag, hint_buffer, sizeof(hint_buffer));
         char chosen_name[128] = "", chosen_url[1024] = "", fallback_name[128] = "",
              fallback_url[1024] = "";
         int position = links + 1;
@@ -622,7 +657,8 @@ static int atom_asset_name(const char* owner, const char* repo, const char* tag,
 }
 
 static int github_release_list_atom(const char* owner, const char* repo,
-                                    const char* asset_hint, const char* cache_path,
+                                    const char* hint, const char* hint_tag,
+                                    const char* cache_path,
                                     ReleaseChoice* out, int max,
                                     char* err, size_t err_size) {
     char atom_url[1024];
@@ -666,6 +702,8 @@ static int github_release_list_atom(const char* owner, const char* repo,
         tag[tag_length] = '\0';
 
         char asset[128];
+        char hint_buffer[128];
+        const char* asset_hint = release_hint(hint, hint_tag, tag, hint_buffer, sizeof(hint_buffer));
         if (asset_hint && asset_hint[0]) {
             snprintf(asset, sizeof(asset), "%s", asset_hint);
         } else if (atom_asset_name(owner, repo, tag, cache_path, asset,
@@ -703,7 +741,8 @@ static int github_release_list_atom(const char* owner, const char* repo,
     return found;
 }
 
-int release_list_assets(const char* repo_url, const char* asset_hint, const char* cache_path,
+int release_list_assets(const char* repo_url, const char* asset_hint, const char* hint_tag,
+                        const char* cache_path,
                         ReleaseChoice* out, int max, char* err, size_t err_size) {
     if (!repo_url || !out || max <= 0)
         return fail(err, err_size, "invalid release request");
@@ -711,17 +750,18 @@ int release_list_assets(const char* repo_url, const char* asset_hint, const char
         char project[512];
         if (gitlab_project_path(repo_url, project, sizeof(project)) != 0)
             return fail(err, err_size, "not a GitLab project URL");
-        return gitlab_release_list(project, asset_hint, cache_path, out, max, err, err_size);
+        return gitlab_release_list(project, asset_hint, hint_tag, cache_path, out, max,
+                                   err, err_size);
     }
     char owner[128], repo[128];
     if (github_repo_parts(repo_url, owner, sizeof(owner), repo, sizeof(repo)) != 0)
         return fail(err, err_size, "not a GitHub repository URL");
-    int result = github_release_list(owner, repo, asset_hint, cache_path, out, max,
+    int result = github_release_list(owner, repo, asset_hint, hint_tag, cache_path, out, max,
                                      err, err_size);
     if (result > 0)
         return result;
     char fallback_error[256] = {0};
-    const int fallback = github_release_list_atom(owner, repo, asset_hint, cache_path,
+    const int fallback = github_release_list_atom(owner, repo, asset_hint, hint_tag, cache_path,
                                                   out, max, fallback_error,
                                                   sizeof(fallback_error));
     if (fallback > 0)

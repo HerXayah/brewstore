@@ -29,6 +29,7 @@ typedef struct {
     const char* target;
     ZipProgress progress;
     void* user;
+    const ZipFilter* filter;
     char error[128];
 } TarExtract;
 
@@ -396,6 +397,11 @@ static int extract_entry(void* context, const char* name, char type,
         return -1;
     }
 
+    char trimmed[ARCHIVE_NAME_MAX];
+    snprintf(trimmed, sizeof(trimmed), "%s", relative);
+    trim_directory_slash(trimmed);
+    if (!zip_filter_allows(extract->filter, trimmed, full))
+        return 0; /* not part of this package */
     if (type == '5' || (relative[0] && relative[strlen(relative) - 1] == '/')) {
         if (path_mkdirs(full) != 0) {
             set_error(extract->error, sizeof(extract->error),
@@ -456,7 +462,8 @@ static int extract_entry(void* context, const char* name, char type,
 }
 
 static int tar_extract_file(const char* path, const char* target,
-                            const char* strip_prefix, char* err, size_t err_size,
+                            const char* strip_prefix, const ZipFilter* filter,
+                            char* err, size_t err_size,
                             ZipProgress progress, void* user) {
     FILE* file = fopen(path, "rb");
     if (!file) {
@@ -523,7 +530,8 @@ static int tar_extract_file(const char* path, const char* target,
     }
 
     TarExtract extract = {.prefix = prefix, .total = count.total,
-                          .target = target, .progress = progress, .user = user};
+                          .target = target, .progress = progress, .user = user,
+                          .filter = filter};
     const int result = tar_walk(file, extract_entry, &extract, err, err_size);
     fclose(file);
     if (result != 0) {
@@ -641,13 +649,15 @@ static int decompress_xz(const char* source, const char* destination,
 }
 
 int archive_extract(const char* path, const char* asset_name, const char* target,
-                    const char* strip_prefix, char* err, size_t err_size,
+                    const char* strip_prefix, const ZipFilter* filter,
+                    char* err, size_t err_size,
                     ZipProgress progress, void* user) {
     const char* format = asset_name && asset_name[0] ? asset_name : path;
     if (ends_with_ci(format, ".zip"))
-        return zip_extract(path, target, strip_prefix, err, err_size, progress, user);
+        return zip_extract(path, target, strip_prefix, filter, err, err_size, progress, user);
     if (ends_with_ci(format, ".tar"))
-        return tar_extract_file(path, target, strip_prefix, err, err_size, progress, user);
+        return tar_extract_file(path, target, strip_prefix, filter, err, err_size,
+                                progress, user);
 
     char temporary[1024];
     const int written = snprintf(temporary, sizeof(temporary), "%s.tar", path);
@@ -665,7 +675,7 @@ int archive_extract(const char* path, const char* asset_name, const char* target
         return -1;
     }
     if (result == 0)
-        result = tar_extract_file(temporary, target, strip_prefix, err, err_size,
+        result = tar_extract_file(temporary, target, strip_prefix, filter, err, err_size,
                                   progress, user);
     remove(temporary);
     return result;

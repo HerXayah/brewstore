@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "count": 4,
+  "packages": [
+    {
+      "name": "drako3d",
+      "url": "https://github.com/ouncebrew/drako3d",
+      "release_tag": "0.5.1",
+      "asset": "libdrako3d.so.1",
+      "download_url": "https://github.com/ouncebrew/drako3d/releases/download/0.5.1/libdrako3d.so.1",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "target": "sdmc:/kaihen/lib",
+      "provides": [
+        "libdrako3d.so.1"
+      ],
+      "marker": "sdmc:/kaihen/lib/libdrako3d.so.1"
+    },
+    {
+      "name": "lib-wrong-target",
+      "url": "https://github.com/ouncebrew/drako3d",
+      "release_tag": "0.5.1",
+      "asset": "libdrako3d.so.1",
+      "download_url": "https://github.com/ouncebrew/drako3d/releases/download/0.5.1/libdrako3d.so.1",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "target": "sdmc:/switch/x",
+      "provides": [
+        "libdrako3d.so.1"
+      ]
+    },
+    {
+      "name": "lib-bad-name",
+      "url": "https://github.com/ouncebrew/drako3d",
+      "release_tag": "0.5.1",
+      "asset": "libdrako3d.so.1",
+      "download_url": "https://github.com/ouncebrew/drako3d/releases/download/0.5.1/libdrako3d.so.1",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "target": "sdmc:/kaihen/lib",
+      "provides": [
+        "../evil.so.1"
+      ]
+    },
+    {
+      "name": "app-in-lib-dir",
+      "url": "https://github.com/ouncebrew/drako3d",
+      "release_tag": "0.5.1",
+      "asset": "libdrako3d.so.1",
+      "download_url": "https://github.com/ouncebrew/drako3d/releases/download/0.5.1/libdrako3d.so.1",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "target": "sdmc:/kaihen/lib"
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+#define _DEFAULT_SOURCE
+#include "kaihen_libs.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int failures;
+
+static void check(int condition, const char* test, const char* detail) {
+    if (!condition) {
+        fprintf(stderr, "FAIL %s: %s\n", test, detail ? detail : "assertion failed");
+        failures++;
+    } else {
+        printf("PASS %s\n", test);
+    }
+}
+
+static void put32(unsigned char* p, uint32_t v) {
+    for (int i = 0; i < 4; i++)
+        p[i] = (unsigned char)(v >> (8 * i));
+}
+
+static void put64(unsigned char* p, uint64_t v) {
+    put32(p, (uint32_t)v);
+    put32(p + 4, (uint32_t)(v >> 32));
+}
+
+/* A minimal NRO image: NroStart, NroHeader, MOD0 at 0x80, the dynamic section
+ * at 0x100 and the string table at 0x200, like elf2nro's flat layout. */
+static void write_nro(const char* path, const char* const* needed, int count) {
+    unsigned char image[0x400];
+    memset(image, 0, sizeof(image));
+    put32(image + 4, 0x80);
+    memcpy(image + 0x10, "NRO0", 4);
+    put32(image + 0x18, sizeof(image));
+    memcpy(image + 0x80, "MOD0", 4);
+    put32(image + 0x84, 0x100 - 0x80);
+
+    size_t strings = 1; /* offset 0 is the empty string */
+    unsigned char* dyn = image + 0x100;
+    for (int i = 0; i < count; i++) {
+        put64(dyn, 1);
+        put64(dyn + 8, strings);
+        dyn += 16;
+        memcpy(image + 0x200 + strings, needed[i], strlen(needed[i]) + 1);
+        strings += strlen(needed[i]) + 1;
+    }
+    put64(dyn, 5);
+    put64(dyn + 8, 0x200);
+    put64(dyn + 16, 10);
+    put64(dyn + 24, strings);
+    put64(dyn + 32, 0);
+
+    FILE* file = fopen(path, "wb");
+    fwrite(image, 1, sizeof(image), file);
+    fclose(file);
+}
+
+static void write_text(const char* path, const char* text) {
+    FILE* file = fopen(path, "wb");
+    fputs(text, file);
+    fclose(file);
+}
+
+int main(void) {
+    char root[] = "/tmp/brewstore-kaihen-XXXXXX";
+    if (!mkdtemp(root))
+        return 1;
+    char app[256], lib[256], path[512], other[512];
+    snprintf(app, sizeof(app), "%s/app", root);
+    snprintf(lib, sizeof(lib), "%s/lib", root);
+    mkdir(app, 0755);
+    mkdir(lib, 0755);
+
+    char names[8][64];
+    snprintf(path, sizeof(path), "%s/static.nro", app);
+    write_nro(path, NULL, 0);
+    check(kaihen_nro_needed(path, names, 8) == 0, "static NRO needs nothing", NULL);
+
+    const char* needed[] = {"libounce.so.1", "libgame.so.2"};
+    snprintf(path, sizeof(path), "%s/game.nro", app);
+    write_nro(path, needed, 2);
+    check(kaihen_nro_needed(path, names, 8) == 2 &&
+              strcmp(names[0], "libounce.so.1") == 0 && strcmp(names[1], "libgame.so.2") == 0,
+          "DT_NEEDED names read", names[0]);
+
+    const char* program[] = {path};
+    check(kaihen_library_needs(program, 1, lib, names, 8) == 2 &&
+              strcmp(names[0], "libounce.so.1") == 0 && strcmp(names[1], "libgame.so.2") == 0,
+          "needs from the library folder listed", names[0]);
+
+    /* libgame.so.2 lives beside the app: it is followed, not listed, and its
+     * own needs are listed once. */
+    const char* game_needs[] = {"libounce.so.1", "libextra.so.3"};
+    snprintf(other, sizeof(other), "%s/libgame.so.2", app);
+    write_nro(other, game_needs, 2);
+    check(kaihen_library_needs(program, 1, lib, names, 8) == 2 &&
+              strcmp(names[0], "libounce.so.1") == 0 && strcmp(names[1], "libextra.so.3") == 0,
+          "bundled library followed", names[1]);
+
+    /* A library in the library folder lists its siblings instead of following them. */
+    const char* extra_needs[] = {"libounce.so.1"};
+    snprintf(other, sizeof(other), "%s/libextra.so.3", lib);
+    write_nro(other, extra_needs, 1);
+    snprintf(other, sizeof(other), "%s/libounce.so.1", lib);
+    write_nro(other, NULL, 0);
+    char extra[512];
+    snprintf(extra, sizeof(extra), "%s/libextra.so.3", lib);
+    const char* library[] = {extra};
+    check(kaihen_library_needs(library, 1, lib, names, 8) == 1 &&
+              strcmp(names[0], "libounce.so.1") == 0,
+          "library package needs listed", names[0]);
+
+    const char* nothing[] = {"/nonexistent/app.nro"};
+    check(kaihen_library_needs(nothing, 1, lib, names, 8) == -1, "unreadable module rejected", NULL);
+
+    snprintf(other, sizeof(other), "%s/not-an-nro.nro", app);
+    write_text(other, "hello");
+    check(kaihen_nro_needed(other, names, 8) == -1, "non-NRO rejected", NULL);
+
+    char err[128] = "";
+    snprintf(other, sizeof(other), "%s/missing.json", root);
+    check(kaihen_system_load(other, err, sizeof(err)) == 0 &&
+              !kaihen_system_file("sdmc:/kaihen/lib/libounce.so.1"),
+          "absent system.json protects nothing", err);
+
+    snprintf(other, sizeof(other), "%s/system.json", root);
+    write_text(other,
+               "{\"version\":\"20261130\",\"components\":["
+               "{\"name\":\"libounce\",\"version\":\"1\",\"files\":["
+               "{\"path\":\"kaihen/lib/libounce.so.1\",\"sha256\":\"00\",\"size\":1},"
+               "{\"path\":\"kaihen/lib/libstdc++.so.6\",\"sha256\":\"00\",\"size\":1}]},"
+               "{\"name\":\"ouncevk\",\"version\":\"unknown\",\"files\":["
+               "{\"path\":\"kaihen/lib/libvulkan.so.1\",\"sha256\":\"00\",\"size\":1},"
+               "{\"path\":\"../escape\",\"sha256\":\"00\",\"size\":1}]}]}\n");
+    check(kaihen_system_load(other, err, sizeof(err)) == 0, "system.json loads", err);
+    check(kaihen_system_file("sdmc:/kaihen/lib/libounce.so.1") &&
+              kaihen_system_file("sdmc:/kaihen/lib/libstdc++.so.6") &&
+              kaihen_system_file("sdmc:/kaihen/lib/LIBVULKAN.so.1"),
+          "system libraries protected", NULL);
+    check(!kaihen_system_file("sdmc:/kaihen/lib/libgame.so.2") &&
+              !kaihen_system_file("sdmc:/../escape"),
+          "other paths not protected", NULL);
+
+    write_text(other, "{\"components\": [");
+    check(kaihen_system_load(other, err, sizeof(err)) == -1 &&
+              !kaihen_system_file("sdmc:/kaihen/lib/libounce.so.1"),
+          "invalid system.json rejected", err);
+
+    char command[600];
+    snprintf(command, sizeof(command), "rm -rf '%s'", root);
+    if (system(command) != 0)
+        return 1;
+    return failures ? 1 : 0;
+}

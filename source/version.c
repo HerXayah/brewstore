@@ -9,7 +9,7 @@
 #define VERSION_PARTS 8
 
 typedef struct {
-    int core[VERSION_PARTS];
+    long long core[VERSION_PARTS];
     int core_count;
     const char* prerelease;
     size_t prerelease_length;
@@ -19,7 +19,13 @@ static int parse_version(const char* text, ParsedVersion* out) {
     memset(out, 0, sizeof(*out));
     if (!text || !text[0])
         return -1;
-    if (*text == 'v' || *text == 'V')
+    /* A tag may name its project before the number: "v1.2", "ounce-3.4.0". */
+    const char* number = text;
+    while (isalpha((unsigned char)*number))
+        number++;
+    if (number > text && (*number == '-' || *number == '_') && isdigit((unsigned char)number[1]))
+        text = number + 1;
+    else if (*text == 'v' || *text == 'V')
         text++;
     if (!isdigit((unsigned char)*text))
         return -1;
@@ -28,9 +34,10 @@ static int parse_version(const char* text, ParsedVersion* out) {
     while (*cursor && out->core_count < VERSION_PARTS) {
         if (!isdigit((unsigned char)*cursor))
             return -1;
-        int value = 0;
+        /* Large enough for date versions (20261201) without overflowing. */
+        long long value = 0;
         while (isdigit((unsigned char)*cursor)) {
-            if (value < 100000)
+            if (value < 100000000000000LL)
                 value = value * 10 + (*cursor - '0');
             cursor++;
         }
@@ -149,8 +156,8 @@ int version_is_newer(const char* candidate, const char* installed) {
 
     const int count = left.core_count > right.core_count ? left.core_count : right.core_count;
     for (int i = 0; i < count; i++) {
-        const int a = i < left.core_count ? left.core[i] : 0;
-        const int b = i < right.core_count ? right.core[i] : 0;
+        const long long a = i < left.core_count ? left.core[i] : 0;
+        const long long b = i < right.core_count ? right.core[i] : 0;
         if (a != b)
             return a > b ? 1 : 0;
     }
