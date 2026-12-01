@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: MIT
+# Builds brewstore.nro and publishes it as a GitHub release when run by hand
+# (Actions -> Release -> Run workflow). The release is tagged with APP_VERSION
+# from the Makefile, as earlier releases were (1.3.1); bump it before running,
+# since a version that already has a release is not published again.
+# brewstore-repo's catalogue picks up the new release on its next build.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: brewstore-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish brewstore.nro
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^APP_VERSION[[:space:]]*:=[[:space:]]*//p' Makefile | tr -d '[:space:]')
+          if [ -z "$version" ]; then
+              echo "::error::APP_VERSION is missing from the Makefile"
+              exit 1
+          fi
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "::error::Release $version already exists; bump APP_VERSION in the Makefile first"
+              exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Host tests
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libminizip-dev liblzma-dev zlib1g-dev
+          make -C tests test
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Pull ounce-devkit image
+        run: |
+          image="ghcr.io/doofenshmirtz-homebrew-incorporated/buildcontainer:latest"
+          docker pull "$image"
+          docker tag "$image" ounce-devkit:latest
+
+      # minizip, zlib and liblzma are devkitPro's Switch portlibs; the image
+      # carries the Ounce packages, so add them when it lacks them.
+      - name: Build brewstore.nro
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src ounce-devkit bash -euo pipefail -c '
+            lib=/opt/devkitpro/portlibs/switch/lib
+            if [ ! -f "$lib/libminizip.a" ] || [ ! -f "$lib/liblzma.a" ]; then
+                dkp-pacman -Sy --needed --noconfirm switch-zlib switch-liblzma
+            fi
+            make -j"$(nproc)"
+          '
+          test -s brewstore.nro
+          mkdir -p dist
+          cp brewstore.nro dist/brewstore.nro
+          (cd dist && sha256sum brewstore.nro > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: brewstore-${{ env.VERSION }}
+          path: dist/
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "brewstore $VERSION" \
+              --generate-notes \
+              dist/brewstore.nro dist/SHA256SUMS.txt
