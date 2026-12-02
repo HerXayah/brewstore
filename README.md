@@ -2,7 +2,7 @@
 
 A simple **homebrew** shop for Switch 2 presented by your favourite cancer operating on jealousy and other negative stuff~
 
-Currently uses a fork of [hbmenu](https://github.com/ouncebrew/ounce-hbmenu/pull/1) because certain person is a clown.  
+Currently recommended is a fork of [hbmenu](https://github.com/ouncebrew/ounce-hbmenu/pull/1) because certain person is a clown. Works with default too...  
 
 <img width="560" height="176" alt="image" src="https://github.com/user-attachments/assets/d3fc7d20-8a16-4c2e-9d96-a69c54f56c23" />
 <img width="442" height="221" alt="image" src="https://github.com/user-attachments/assets/bf1da930-a569-4ad7-a71c-472d25b65957" />
