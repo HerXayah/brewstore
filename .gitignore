@@ -6,6 +6,10 @@ build/
 *.lst
 BUGS.md
 
+openwiki
+compile_commands.json
+AGENTS.md
+TODO.txt
 tests/test_catalog
 tests/test_kaihen_libs
 tests/test_extract
