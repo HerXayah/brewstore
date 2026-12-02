@@ -13,20 +13,25 @@ enum {
     BUTTON_THEME_PANSEXUAL,
     BUTTON_THEME_NONBINARY,
     BUTTON_THEME_ASEXUAL,
+    /* settings.json stores the number: new themes go last, and the order
+     * they are offered in is button_theme_order in main.c. */
+    BUTTON_THEME_PALESTINE,
     BUTTON_THEME_COUNT
 };
 
-#define DEFAULT_BUTTON_THEME BUTTON_THEME_TRANS
+#define DEFAULT_BUTTON_THEME BUTTON_THEME_PALESTINE
 
 typedef struct {
     char default_install_path[256];
     char download_proxy[256];
     int button_theme;
     int list_view;
-    bool ignore_sha;
     bool animations;
-    /// Remove a library package even while installed apps still need it.
-    bool force_remove_libraries;
+    /// Allow (potentially) dangerous actions: install despite a SHA-256
+    /// mismatch, and remove a library package that installed apps still need.
+    bool dangerous;
+    /// Do not warn before installing kaiHEN or okaiHEN onto the SD card.
+    bool mute_kaihen_warning;
 } AppSettings;
 
 /// Loads settings.json, creating the default file when absent.

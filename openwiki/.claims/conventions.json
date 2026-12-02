@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:ac4218cf49f2cdc296a7b6e9983cda1b899357a2f86eb5d6e9437e851d7aac35",
+  "claims": [
+    {
+      "id": "claim_50344d8e32134333a55ad3aff654c5d1",
+      "statement": "Error reporting uses local fail() or set_error() helpers that guard the err buffer for NULL and write a human-readable message, with fail() returning -1.",
+      "evidence": [
+        {
+          "resource": "repo://source/http.c#L66-L74",
+          "version": "repo-lines-v1:sha256:d69cd5d63c821d604208f2e6e6598f5156e97b3adf453d14fe92b589d7b4c6b0:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzkzZDA5YmM5ZTZjMmZkYmFiYjMxMjZiMzg1MWE0YTE3ZDcwZTBmNmU3Y2QyNjhmZTk2NGY1MDdkMmFmZWM2YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTViYTEyOGFmY2ViYTYzMDc4MGY4N2E4ZGUzODYyMTE5YmZjZWY0ZTNjMDQ2MGI5YjcyNWQyMTNkODVlODAwNyJ9"
+        },
+        {
+          "resource": "repo://source/manifest.c#L15-L21",
+          "version": "repo-lines-v1:sha256:5eb1e3789c9da74e10052fa5c01fe2fc882b51060f8b7405cd3b883ee004885c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTIzYTk5OTdlMWM5MzEwMTQyMzcxOTUxZDZhOTE0Nzg2YWEwNjZjMzBmN2JkNjA3YWM1MjAyMzM4Nzg4NmM5YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg3OGJlYzU1MmFiMmU1Zjg1YTg2NGNmN2Y1NGVmZWE2YWE1NTI1Y2QwMGYxOTNmYjBiMzM2ODZiZWU5MTM5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjUxOWVlNjRkYWI5MDEyMWI2MjhkZmY1ODgxMmI0ZDRkNTIzODFjZmVmNmE0ZjdjYjQ3MmZhZjcyMGI3ZTE4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWVmOGU3NWVmZDNjOTc5NTJlN2ZiMTEyYmEyMzk5Mjk1NzcxZGVmZmZhOGZjNDQyMjE1ZGFhYmE0NWFiMWI5NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0780fc590acc4ef488e59880d425da9b",
+      "statement": "Distinct return codes are meaningful: catalog_load uses -2 for 'not a catalogue', the HTTP client uses -2 for cancellation, and repos_add returns 1 for an already-present URL.",
+      "evidence": [
+        {
+          "resource": "repo://source/catalog.c#L218-L245",
+          "version": "repo-lines-v1:sha256:935caecc59aff13a58928e9bc3050c12675b4cc3688cf6424b7cd07d99bbaf5f:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMmFmMDI3Nzc1YzRmODRlNTg4MjA3OTkzNTUwZDBkMGUxNzg2NWMyZmZlMTk5ZmYyZDg5NGVhOWI2MjM2MWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0ZTVlOWRmMzgyMWM3YjNhZTAyYWE1ZDE3MjFkODQ0ZmQ5Yjc0ZDhlMzc0ZGEyYmNmMjNmNjY4MjdiNzczMmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjlhZDg2MTNhMDQ3NTAwOGYwMjAwYjRmYmM5ZGJkZjk3YzIwNWM1YWYwMjFhNzg5MGU2OTk0YTQ1Y2Y2ZDhhNTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY0ZGQ5MzcxYzkzMWZiYWFjMmMyZGQ1MDZhNmE0MzNhM2I1YTVlZjkxMWUyM2M0MGVkMjk4NWIzN2ZiNTk4NjIifQ"
+        },
+        {
+          "resource": "repo://source/http.c#L462-L472",
+          "version": "repo-lines-v1:sha256:5d05ff1a0840644387ec01d2243e8989b2462a46747bf882984919388ef7d0d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZGJiMDlmYzhjODIxOTM2NTMzOGU4ZWU2OTg1ZmNhZmZiNGM1ZmFiMGNiOTNjZWE3NjdiNjkzZWQ5NWVhYjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFjYTM4NTQ0NzcyYjI5MGQ5YTM2MmIyZmUxODNkMzNiOWMwNDViZDg4NDU3NzkyMjI1NmQ0MDZjN2EzOGE2ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU2MTQwMjYwMzE2OTE5YmRkNjk4OTc3MjkyZGEzZmM5MWY3Yjc1MTEyOWNkYTg3NWJmMzQ5MDA2ODYwM2JjMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwMTRiZTRlNjI4MWQ0NTMyNTBiOGUxYzJmMzNlMWVhOTI3NzhmMzRiZDJhY2FhYmEwMDE5OWVjM2FmMjNmMDEifQ"
+        },
+        {
+          "resource": "repo://source/repos.c#L170-L180",
+          "version": "repo-lines-v1:sha256:7c5c42f3f85a992a84ba3cff223b1111e81682edffb2aa4848102a4be3f5a009:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzZWY5OTUzNWNmMmE5MmFiNDNhYzNlMzJhNWVmZmJhYjQ5OGU2OTc5ODMxOWNiZjViNmE4YmUyYzJmN2Y5YzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiN2I1YzgxYTcxZDVjMzdlNjBiOTY4YWM1ZWRkNDU0MGRmNWY5Y2Q0ODc2MmQ0NDdkMmFhMjllYzAzZTQ4NjciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc2MjAxNmE1YjRmMWNiMTkwYTQzYTg4OGIwNjE4YTM0OTBmMWJkNmIyMWFjMTdiNjY4NzZlNzNlMjEyMmM2OTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_4c0640f2b5924a96ad8092bd787d34d2",
+      "statement": "Every snprintf that builds a path or URL checks both a positive return and that the written length fits the buffer, treating truncation as failure.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L2190-L2215",
+          "version": "repo-lines-v1:sha256:f754ce1f986dee67f84e99c431c46f30629a364be382feedff20231447ba8202:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiNzI2YmQwYWNlMmY2NTdiY2M3ZGNmNzllNDAxYTY0ZmU4MTU3NmRkODQyMzlmNDAzYTIwNGYyODNjNTEzMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRkNGUxNTIyM2UzYTU4NTNmMDBjNGY5MDQ5NmIyN2UxNDM5Y2M2Y2Q1MDAzY2NkZjc3NGMyNGUyMjRiYmMyMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFkM2ZkYzk0ZWEwZTUxMjAwYzhlNzI0OTgzMzdmNTI2MjFhZjY1NTA0NjA5OTQ5OGY3OTQzMjkzZThjODE3MjcifQ"
+        },
+        {
+          "resource": "repo://source/zip.c#L262-L276",
+          "version": "repo-lines-v1:sha256:15b86023a11b71b91e21e394abeca94cbca3b40fe6cf89ae74cb293670cf1d36:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MmM4NmJlZWIyNDU1Y2I1ZDU0YWM1ZWVmN2M5MjIyNTViODEwMmQ3Zjk2ZTUzMDlmMTQwYTI1MWQwMzBlNjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwMmQ3MTIzYTI1YWIzMDYzNDZiYmE4OTYwN2I1OWZmMmUwMzA3MTkxNGIxNGM5ZWUyM2Q1OWJmOTljNDBiZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzNWMzMWIwMzc1ZGY2ZWI2Yjc1NmQ4ODllYWViZjE0NDg1ZWE1OGZhYjA1ODBhMDlmZTk1YzZjNTE2ZDA1ZDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5MWNlZGIxNTA2NzFiYjk3MDQ4OGU1MGI5Y2ZhN2ExNzU5NDk4YzYwODA5YjhjMDkxYWE1OGIwY2M5NWYzZWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d2e9476f6a5642548507fdbf479edd6e",
+      "statement": "Persisted files are written to a .tmp sibling, closed and checked, then the old path is removed and the temporary renamed into place, with the temporary removed on failure.",
+      "evidence": [
+        {
+          "resource": "repo://source/repos.c#L36-L61",
+          "version": "repo-lines-v1:sha256:d2c24c0d67f51e5e31ea06ef2cc326ae57e4e4422327e13ab52aed229ec76304:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyYWFmMjFjODlhNWM5NDA0YWYzOWFkZjhkMWMzZGMxM2I0MzEyNmQ2NzkyYWY1OTU3ZmIyZmVjY2M4NDcyZTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiYTU3Y2NmN2IwZmE4YjNiMmU2ZmIwY2Q1ZWM4MmM2YzQ3MDI1NmNmZGE5NTRkN2M4ZmQyMjcyOGFmOGJmMTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhOTViMzYyMzdlZDdlMzkzMDcxODc0OGU5YmYyZTk4M2Y2ODc4ZjVhZmYwNGNmZmE4ZmFhMDU5OTcyNTRkNzMifQ"
+        },
+        {
+          "resource": "repo://source/settings.c#L60-L80",
+          "version": "repo-lines-v1:sha256:09f5baaa0d626567ae7a9bbc3224e37013933b82552823a645930201613c4463:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJlYzNmM2QzNmY2M2Y5ODk2MDNhODU4YjA4ZDVjODc4NmY2MzljMWMwZmVjOTZkOWJjZGY3MmYyYzBhNmY5OTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzZDNjZDY4MDc2OTBjODU2N2VjZmU0ZGNjODE3MWVjZmNhZWU2NjRkNWFiMTM3NzFmY2Y0ZGJmN2Y3OWYwNzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRiNDI3MGFmZTA2NWRmMWY4NmU2MmM4NDUwMTViOTI4ODg2NzU3YzlhZjQzYjM2YjNjZGI1MDc5NjgzZmFhOTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUxYzdjNTk1YjRhMjNiMTVkODI5NzIzMjNmYmE3NThmMjY2NzYzYjg3OTQ2NTU5OTZmMDI4NzM1ZDU3YWUwNmIifQ"
+        },
+        {
+          "resource": "repo://source/shortcuts.c#L60-L104",
+          "version": "repo-lines-v1:sha256:b9ed92c7d44b793eb4e76899ec2e19c80fcecc1268c419ad75c57b2a02ec4830:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc0M2ZlM2E0MzIyM2YzZTg1ZDE4YmZjNGRhNmRkY2FlMDlkNjdmMmJlNjc3OGVjOWZlZjdiZjM5YmE3Mzk3ZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmNzUwZDMxMTEzMDZjNmZmZGFkYWQwNzQzOTlmNzk3YTI2MTZhMGYwZGQ1MmY3MDlhZjA3ZjE1ODAwMThjM2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkYWJjZDNjYzYxMmI3MDJjY2VlYjA0MmI0Y2Q4MjE5ZDY1ZTRhYmU1YjcwMDdhMmQzYTBlN2Q2MzlhZjA3MWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNiNzc0OTBhMGNjYWU5ZTNiZjkzNzRjMDRiMzU1OWU4NWMzZTZmNDY3MjllOGZlMmRkODljNWQxNjgwMTU3ODAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ecc6834e53014016a611378dcfbaf16b",
+      "statement": "Each parser declares its own byte and token caps as file-local constants: 1 MiB catalogue, 256 KiB manifest, 64 KiB repositories and 8 KiB settings.",
+      "evidence": [
+        {
+          "resource": "repo://source/catalog.c#L13-L13",
+          "version": "repo-lines-v1:sha256:9b9f97c7817c364227f867abc6aee627043665fd1f19767a92c52ef5f376a1bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI5Zjk3Yzc4MTdjMzY0MjI3Zjg2N2FiYzZhZWU2MjcwNDM2NjVmZDFmMTk3NjdhOTJjNTJlZjVmMzc2YTFiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI5Zjk3Yzc4MTdjMzY0MjI3Zjg2N2FiYzZhZWU2MjcwNDM2NjVmZDFmMTk3NjdhOTJjNTJlZjVmMzc2YTFiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDQ5ZjczYTk3Yjk5MDBmMzA4ZWIxMGJiYzI0NmZkMGE5NDI3M2NmZjE1ZjkyNzkzM2VhOGJmZTVhMjE3ZjM3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODc5MjA0NTZlMmFiOGFlNjVlMjlkZTM4MDgyMzU5ZDJhZDNkNDkyY2I1MGY0YWNiMTkxYzdkODdhYzdlM2NiNyJ9"
+        },
+        {
+          "resource": "repo://source/manifest.c#L12-L12",
+          "version": "repo-lines-v1:sha256:72493a441da2299e1e31b41cc5ffd772fbd88490ab529f458441b1da1eae8304:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzI0OTNhNDQxZGEyMjk5ZTFlMzFiNDFjYzVmZmQ3NzJmYmQ4ODQ5MGFiNTI5ZjQ1ODQ0MWIxZGExZWFlODMwNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzI0OTNhNDQxZGEyMjk5ZTFlMzFiNDFjYzVmZmQ3NzJmYmQ4ODQ5MGFiNTI5ZjQ1ODQ0MWIxZGExZWFlODMwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGUwOGMzNzUzOWZhOTU3OWMyNDQyN2Q3NTBmMDJiZDc0Njk5NWFmYWYwN2YxNmQwMWFlZDM3NDU1ZWIxNzhhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjRiZjU3YjU1ZDY1MDVjZWZlMjMzOWYzMTY4N2M0MjEwMTllOWE2OWM3ODlkYTA1MWI2YjY4Y2NiMmFmNzAxMiJ9"
+        },
+        {
+          "resource": "repo://source/repos.c#L10-L11",
+          "version": "repo-lines-v1:sha256:46e1aab9d78126a9c3599b384f38d36f70fe85ea41468a49f05845d851456d15:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGNkZDc1YzNkNzlhNTk3OWNmNjE2NmE0ODgwNDFlNGIxNmVjOGEzM2I2ODcwN2RhZGFhYTZjMWQ0MWYwZGIzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmMyZTQ3ZTNhOWIxNTdiODU2NzU3MWRhNGE1NzhmODRhMTYzMTQzMjljOTVkMWMxOGRmMmQ3OTc0MmE4MWQ5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjgzZmQxNzk4MzJhNWU0ZmUzNjJkZjc1ZDk2NzA3YmE0OGNhNzkxODQ1ODg4ZjVlNzFlMGI5ODdkMjY1NDQwZSJ9"
+        },
+        {
+          "resource": "repo://source/settings.c#L12-L12",
+          "version": "repo-lines-v1:sha256:01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmMyZTQ3ZTNhOWIxNTdiODU2NzU3MWRhNGE1NzhmODRhMTYzMTQzMjljOTVkMWMxOGRmMmQ3OTc0MmE4MWQ5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFlNWZmZmZkMDhiNjJmYTg1MThiYzAyY2U5M2UyYzkyZDUyZGJlMzI3ZWMwMWZjN2MzMTUyNmE5OGQyYWVjMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_15a077ee1ae848e4877057daaa29061f",
+      "statement": "https-only is enforced at every entry point that accepts a URL, TLS verification cannot be disabled, and settings install roots must be under sdmc:/switch or sdmc:/brewstore.",
+      "evidence": [
+        {
+          "resource": "repo://source/http.c#L261-L269",
+          "version": "repo-lines-v1:sha256:6e727d5b134130684b070ef40e30727f9e85f3a54c693f9602f0a1ac71d006fb:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTZjZDE4MGM0N2RjNzZiMTE0NDUwZmE2ZGViNDExZjlhOTM1NWM0YjY4NDJkYmFhYTdjYmM4MGYwZTI0OTk2YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTljOTFjYzcwZmQzM2Y3Y2I5YzA5MWU2MTlhMzE3ODEyYzc4ZDUxMjEyZDBlZGY2ZjZhYjg2MWE2MDRiMjkzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTRiODNiY2Y2MDQ3ZTNkZTM3MTAzZDEzZDMyNmUxMTdmOTZlMGQ5ZjMxODYyYmMxZDUwZTA5ZTJhYmQ0ZDc4YyJ9"
+        },
+        {
+          "resource": "repo://source/manifest.c#L86-L96",
+          "version": "repo-lines-v1:sha256:fb47d7b9e0eeb6bf6eeb86d4720ac81bde008f085cc3fbaafbc933f7cdd45fba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMmU0MGMyZDg4MjE2YzRlOGM5MDY4M2NjNmY3YTU1ZDc4ODUxOWY4ZWVmODVhZDMwZDYwNWY0YjY3MjUxYjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2OTM1ZTg5OTcyZDVkZGMzNzYwZTMxODQzNTE5MDI1ZDA1ZGRkMWM1YTI2MjgyOGE2ODc2ZmJlNzZiZDgwYmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjZGM1MGVjZTdiMmYxZmUzYzZiYjAzMDllMjJhYmY4NmJlZjlhOWM3ZjI3N2Q4ODdhYzEwOWNlMzg2NTUyYzcifQ"
+        },
+        {
+          "resource": "repo://source/settings.c#L26-L40",
+          "version": "repo-lines-v1:sha256:4dc79e38fa190815ee34f3ce22094f385945ad254ba8c94b4b5df8e43764606c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMDZhZTMzYTM2ZmJjNjg2YzMzMzEzNmMxMGI3YzQxZWQwYWU0MGE1ZThlYWI5MmI5M2ExM2E0MDA5OGQ1ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1MmQ2ZDMxMWQzYjE5NjQ3NjM4YTEyMzA4ZGU3YjZiOWQzZjhlYzU0ZDFjZmExNTA1MTUyZmIxMzg2NmU5ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3YmQ4YWFiZDE4NGJlMTNlYmYwZmRmYzEzNWY3MjY5MGZkNmVjYWRiYWE0YzAzMzkzN2ZmYTI1NzY4NjFiNGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6450a032932d46e9bb7f6a100a531425",
+      "statement": "path_safe_relative is the single path predicate for archive and catalogue-derived writes, and the manifest header states the project deliberately has no installer and no NAND.",
+      "evidence": [
+        {
+          "resource": "repo://source/manifest.h#L1-L5",
+          "version": "repo-lines-v1:sha256:c21919f766034f7a3bcd68d5b46fb34aa3788b6f75592d9988788738c9f2357e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzZkZDJkM2MzYTk1ZDg0YjZlYTk2ZGRjMDg4NWI0MmU2ODEwZjM3YzkzODNkYmYxNzY2NzViYWZiZGVmNDNkMiJ9"
+        },
+        {
+          "resource": "repo://source/path_safe.c#L42-L74",
+          "version": "repo-lines-v1:sha256:3077f5e489511393a0dfb8fa08bcf1c79d8ca8d78944caf781ed70e1ad8f41a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNThkMmNmMDE1OGRiM2RiMDI2MDU4YTY2Mjg1MTFmZWQ3MTc2NzBiZTUzYTAyYmY3ODZmNzE1ZTU5MWMwM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiNmMwY2MzM2VlZDIxMjBlN2I4N2QyNmIyNTYzNTAxODcyYWYxM2Q1OGY0NDY0YmViZjQxMTc1NzVjOGU3YWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e28526dbf9414aa78147d2888e313194",
+      "statement": "Comments document non-obvious invariants such as the rule that no pointer may survive reallocation of the manifest array during a catalogue refresh.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L2895-L2900",
+          "version": "repo-lines-v1:sha256:484ae5d06103e172b043ce6ea5dee159002bd80f13e3ffffca0434c0fe38f5d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZiZTRlZDkyOGZhY2NiNWM1ZDFhOGE5ZTE2ZDFkYzFiMDJhYjUyNDY2ODU5NDUyOTIyNzliNmI5YzNlMGYwMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDQ1NDE3YjdmZDYzODJmNzdkYmZmYTg1OTFmNmRmYmQyZmJiZWJlN2NmYzVkZjRmNTkzZmVhNjZiMzYwZDA1ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTFiZDA4MDQ0OGUzNTg0YTk4MzY5ZDZjMTkzYmViNTEzZWQ1OGQxYzgxNmRiYTg5Y2RmZWIyZDk2YWNiZGZjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGU3MTQzNTQ0ZDliOWJlMzBkNDk4Mzg4ZTU1Y2QzM2I2Zjk4ZmNmZWVjMDhjODZmNTMxMDg5MTY5ODg2NjhjMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_390fdeaa22f14ef9acc2ef0889ec56bb",
+      "statement": "Vendored headers are configured per consumer: ui.c defines the stb implementation macros, json_util.h defines JSMN_STRICT and JSMN_STATIC, and settings.c repeats those defines because it bypasses json_util.",
+      "evidence": [
+        {
+          "resource": "repo://source/json_util.h#L9-L12",
+          "version": "repo-lines-v1:sha256:11aeec184ae4409ee95f4f1b897b900663960bf3ed1f67ca8498ce830cb57e1d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmE4MTI3NjM0MzMwMzRlYzA3ZmJiZWFiMjk0ZGRlMTljZmRjN2ExNDQwN2MyNmU0OWZmMDc3ODZjOTcwZDYwMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1NDE0YjQ5MThhNDllNjgxMWVmMmI4ZDYzMzhlMDNiMjFmYjZhYTdkM2I5MDVhYzU4M2UyNGUzOTk0YjBhMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTZkM2M0MDE5ODFhNDZlNjdkODExNmRiZjRiY2FlMTBlOTk2NmRlZjA3Njg3YmYzNTVhYjU2M2IxODlhOGIzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTYxZWVhNDRiMjQxOTU1NDQ1ODQwNDU2NzRmMzViNTU1N2U4YjlhZDFhOTE0YmZhOWI1YTg5Y2Q0NzQwM2Q2MCJ9"
+        },
+        {
+          "resource": "repo://source/settings.c#L5-L8",
+          "version": "repo-lines-v1:sha256:39ff51dc5db3b38df8ab6286198d4d8b80161fc7ae68d6e167e43d5a5a10594b:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUwMDlmMDc5YTA5MTY2MmFkNzQyNjAwM2RlNjMzNTg2MGZlZTc0NzM0ODRjNzNiMTFiNmU1MTg2Mzc0ZmNjMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmU3ZGU4MGI5NzAxMjFmMWM3MDkyZjUwNGVjOGIzNTk1OTI0YTliOWQ2ODgwODAxOTUwY2FhNzE3MGI2ZDY3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjViMjc1MGE1ZGFkMWJmYzZlZjI1MTU0MjI3YmRhNzhiZTA3MzI2ZWViOWEyZDZkMTBjMjAzZDZlNzQ0MWJmMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmMyZTQ3ZTNhOWIxNTdiODU2NzU3MWRhNGE1NzhmODRhMTYzMTQzMjljOTVkMWMxOGRmMmQ3OTc0MmE4MWQ5YiJ9"
+        },
+        {
+          "resource": "repo://source/ui.c#L1-L4",
+          "version": "repo-lines-v1:sha256:51b822da215acd724b3bccb7e0dd01f8c481a152796f7a7d6af1fd7f10c9aa8c:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjIxZmIyNTQ3MmRmMzI2NGQ2YTVkMDg3MTIwMzNlMzUxMjc3MmM4MTdlNzVhODRlNGNlNTc4ZmJjMWY4N2I3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjU2OWVhMDQxNTc5M2RiNWEyOTAwNGRjZmRiMTE0MGJjOTk5MTg4YzQ1ZmJkOTBhNDNjM2QyNTBmNTEyNGYwYSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T18:31:49.912Z"
+  }
+}

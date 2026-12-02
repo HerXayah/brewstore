@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:75fdf980a3e348d7593ea09b7e6cead2c2488a8defa96f8f12f903bac8f061b6",
+  "claims": [
+    {
+      "id": "claim_b111728f5b9743b184b94c0b3d791c52",
+      "statement": "migrate_brewstore_root runs first in main and either renames sdmc:/switch/brewstore to sdmc:/brewstore wholesale or moves seven known children individually, never overwriting an existing destination.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3305-L3334",
+          "version": "repo-lines-v1:sha256:780d97eb4bbeb2229130b64eabb871726f5812975f3bd994a58efd3444d69bd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ3OGJiNzJkNGExYjUyYjI2MWM3YWFhNjdkMjE1N2YzNjUwNjRlMjg1YThkOWE4MzNiOWQ4MDBiOGYwNzQ5MTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQwNzM4MDYzMDUwZGM0YmI5Yjc5OTBhNzgxNzU1MGQ0OWU1OTdkZWQ2ZWMzODY5NWFhNTY5ZDkxZDgyMzhmN2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyMzE2YTVmOWNkMjU4MDAzZGM4YzMzNDViZTRkZjI0MzFhMTE3MjUwYzZjMTNhOWFiY2ZkN2JlOWNkODdjNDgifQ"
+        },
+        {
+          "resource": "repo://source/main.c#L3406-L3412",
+          "version": "repo-lines-v1:sha256:ae7770e75907354943b1eb2ade847abae29f95a63c4f06ae587a38aa46112171:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWFjNzEzNzYyNzQwYjkyMzcxMmQ2MWZmYWZhNGM5ZDg5MGJkODVhYTUzY2QzMTI3MWNlNzI5NWU0ODlmYzFkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOThlNDk0MDA5YzkwMWI2YTY3Njk4OWNmNTBmNzA1ZjljMGRhMzU0NGM2N2U4YTFmZDc4NjA3OTg4ZGMwNDA4OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDUyYmZmMGEyYTJjNmVkOGYzOWI0NGMzZTY4NmY4ZGY1NTI5YTBmOWI4YzhmOTM3ZDFjMzM4MWM1YzI4NzNmZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTc3NWY1Y2E0OGNlMDYxMTgxMTlhMTEwYjkxODNmODZlZjUyOTlmOGNiNGM0MmZhMjI2MjY5YWFlMTI1YzNlMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_43fadad173f7423784c4cb2a571bfdf2",
+      "statement": "Installed-state paths and the shortcuts file are rewritten only when the apps directory itself moved, because the absolute install root is embedded in those files.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3328-L3333",
+          "version": "repo-lines-v1:sha256:25a061a0f9b6410b4c34da01859d274f2b9f6c523662234ab956a3119ea6fcf9:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWIxZGE2OWQxNjBmZDhlMGZjMjNiN2NlNDM2ZDQwMTUxN2EzMjQwNzY3NjA1MjVmNTRlYWNmNmMzZWE3MDY4YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjA4MmQ2NzYwZGMzOGI2MzNhMWIzMjRiMjFjYWU0MGIyYzJjYjIzZDA2MDg5ZGY3MGIyMjYwMTY2NzQ2OWViYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmFiMjc4MGJiYzZkM2QxYTgyZGM1NTRhMTU5YTQxYTNhNTFlNTQ5Y2MzYmE1YTVjYmExMDJlZWEyMzk0YTE1OSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b46fa4fc1d8b4bd787506a311592c3f0",
+      "statement": "replace_file_prefix rewrites the first occurrence of the old prefix per line into new_prefix through a .tmp file plus remove and rename, and does nothing when the file cannot be opened.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3246-L3303",
+          "version": "repo-lines-v1:sha256:847bc7e60efd46494f91182dc7a7bfd9005ee7898916bc71c7df07ac0fe38c1b:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlNjBlM2ExNWZjMGEwOTY4NDNmMWVhN2JmNGQ2OWRkZTNiNjYxZWVlMDNkYjgyYmMxNzNkM2M5NDUwMTI1NDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMjBmMGRhZDM0ZWI1YzkyM2U2MGZhYmZlYTU0MjU0OTk1ZmQ0MzdjZDk1OTE3OWQ5NTE3NzcxNTZjZWZkMGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmOGZmM2JjMDBjNzNkNzM3NTE3MjkwMDBjOWUwNTYyMjY1MDNjYTdhNmQ3MjQ0YWFmZDYwMzNiYTc4Y2I2YjEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6a74aedb801e4695a112079774d4d15a",
+      "statement": "Five spellings of the legacy brewstore-repo packages.json default are recognised case-insensitively and migrated to the catalog.json default, merging enabled flags and removing duplicates before a single repos_save.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3336-L3392",
+          "version": "repo-lines-v1:sha256:1c776fa56f4c9544157f8e110ded8b5af5252a65336b6993e79698d40e98cd85:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVjMjgzNTM1MDdmNDNmYjM1MWE1MDEwMGU5NGI0MzMxMmZlNGY0YjFiYzEzMDg4YjczYjk2NzZlYjEyMjYzNzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzMTM4YTQ1ZTNhMDBiZmU0NjYwZmZkNzQzNzFkOTAzMTQzMzNlZWIyZTAzMTMyYTllZmIxNWQ5YmFjYzUxYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1ZDMxNTgxMGJlNDFlOGEyMGUzOWMxMTI2OTM2YWQxM2E2ZTE4ZDFlZGY3Yzg0NDViZjY5YzQxMjg4NGUzYzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6511edfa97c04cdba45a7c44b5b34247",
+      "statement": "migrate_default_repository runs after repos_load succeeds, and a failed save is reported as a repos.json migration failure on the status line.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3420-L3428",
+          "version": "repo-lines-v1:sha256:2acfd9e27058c866381eefa02b0d71425c27a58768e44df8fe0e758433673a5d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE4MTk4NjIwNDlhZTc4ODYyZWYyMzc4MmRlOTJjZDI5M2UwOGE5Y2EzNDk0NGJmZDI5NWJmMzBlZDAxZmFhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTNjMzg4OGY4NDg2MmRmN2UzZGYyNjk3NTc1ODI2MzAyZGFjMDA2ZmFiYjQ2ZTExMDJjMzhiMTkyMjIwMDJhOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGQzMzgyZjBkYWY2OTA5YTExMGRjOWJiM2I3YThmOWVhNTA0ZmU2ZDhkNWI5ZDJlMjRiOWQ5NDVjMDI0MTI3MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3f584da2646b43c3a1ead1cf87e5ba7b",
+      "statement": "settings_load rewrites the legacy sdmc:/switch and sdmc:/switch/brewstore/apps install paths to sdmc:/brewstore/apps in memory, relying on the next settings_save to persist the change.",
+      "evidence": [
+        {
+          "resource": "repo://source/settings.c#L10-L12",
+          "version": "repo-lines-v1:sha256:8e08c37539fa9579c24427d750f02bd746995afaf07f16d01aed37455eb178aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI1NTY4NGM0ZDZjMTUyNzA3Mjk0OTQ1OGM3NTNkZjhjZDE0NjYxMjI1MWQ0YmEzZmUzYjIyYTdlMDYzY2VjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGM1MmNhN2FhOWVjNTk4MWQ2NzJhZWJkMjFiNDJmOTI1ZTFmOTE3OTkzOTA5N2ZkZGE4MjRjYTFjZjY4NmNmNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFlNWZmZmZkMDhiNjJmYTg1MThiYzAyY2U5M2UyYzkyZDUyZGJlMzI3ZWMwMWZjN2MzMTUyNmE5OGQyYWVjMyJ9"
+        },
+        {
+          "resource": "repo://source/settings.c#L180-L195",
+          "version": "repo-lines-v1:sha256:b6e48c5fce8543e2893ccdc0b164b748f0fad8bb1d518289a0b48cc42048a1c6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3OWUyZWIxZDEwMTcwMzRiZDY0NTY5NzFhZDU1YzQxMDZkMTA4NmI1NTIxZjA1YTBlZDUxNDI2MzMxMWE4MDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhZTk2YTQ1YjAwNzU0YWJhYWM3ZDdkNDg2Y2E1ZWRjOTFkY2VjNTJlMzRlNDJiY2YxNzllMzM5YzkxMmU2ODgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_876f14fd752c458b9a7e5a9aafa870f7",
+      "statement": "Loaded settings are validated: defaultInstallPath must be under sdmc:/switch or sdmc:/brewstore without traversal, and downloadProxy must be an https URL without quotes, backslashes, spaces or newlines.",
+      "evidence": [
+        {
+          "resource": "repo://source/settings.c#L26-L40",
+          "version": "repo-lines-v1:sha256:4dc79e38fa190815ee34f3ce22094f385945ad254ba8c94b4b5df8e43764606c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMDZhZTMzYTM2ZmJjNjg2YzMzMzEzNmMxMGI3YzQxZWQwYWU0MGE1ZThlYWI5MmI5M2ExM2E0MDA5OGQ1ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1MmQ2ZDMxMWQzYjE5NjQ3NjM4YTEyMzA4ZGU3YjZiOWQzZjhlYzU0ZDFjZmExNTA1MTUyZmIxMzg2NmU5ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3YmQ4YWFiZDE4NGJlMTNlYmYwZmRmYzEzNWY3MjY5MGZkNmVjYWRiYWE0YzAzMzkzN2ZmYTI1NzY4NjFiNGEifQ"
+        },
+        {
+          "resource": "repo://source/settings.c#L46-L58",
+          "version": "repo-lines-v1:sha256:471b09a10e2fc89a78e69a73ec5fa5f8e43185676be85c0d37a416d58d08f646:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMDZhZTMzYTM2ZmJjNjg2YzMzMzEzNmMxMGI3YzQxZWQwYWU0MGE1ZThlYWI5MmI5M2ExM2E0MDA5OGQ1ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjMWZiNTM1YzJhOTBmYjMxNTI4NGI0YTE1YmZhNDg4NTFiOTYzMzcxNmE4NjVmMGM0MTdiNzA3Yjg3NGYwY2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjczY2YzMGUxODkwYzRjZjBlMjBhZjg1NTIyMjQzZGFmOTE1NWUyYWM3NzY0ZWY3MjM2OTczNDExMDQzNzQ1M2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhiNzZjMzZiOGE0ODIzZDg0NzJkODdmOWVjZTc4ZjQ0NmZkOWU2NDZmNThmZThmZjdiMWZiODdjOGJiMjFmZGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2361fcc5c17c455fb5544f357622e3e6",
+      "statement": "Startup order is migrate root, create directories, load settings, load and migrate repositories, init network, then refresh catalogues offline first.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3406-L3428",
+          "version": "repo-lines-v1:sha256:fb379289aef5e0f7b49b60a4b59909e63cf3351e48955f0814abec6a745ae4f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYzcxMzc2Mjc0MGI5MjM3MTJkNjFmZmFmYTRjOWQ4OTBiZDg1YWE1M2NkMzEyNzFjZTcyOTVlNDg5ZmMxZDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA1MmJmZjBhMmEyYzZlZDhmMzliNDRjM2U2ODZmOGRmNTUyOWEwZjliOGM4ZjkzN2QxYzMzODFjNWMyODczZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhkMzM4MmYwZGFmNjkwOWExMTBkYzliYjNiN2E4ZjllYTUwNGZlNmQ4ZDViOWQyZTI0YjlkOTQ1YzAyNDEyNzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_626490c353b74d8f85fe7a23e75a1138",
+      "statement": "repos.json entries may still be bare strings, which load as enabled repositories, so pre-object-form files remain valid.",
+      "evidence": [
+        {
+          "resource": "repo://source/repos.c#L100-L118",
+          "version": "repo-lines-v1:sha256:c1612d8575cd51a7d8b0494fbe408ae0601ab93106cf654d9cc69a7d2cda8431:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyZmUxYWUyNTVmZWJkOTRhZDgxYWYxODIxNDQ0ZGU0MjE4Yzc1ZmY2M2RjNDBmMWMwNGY3YTk0Mjg1Njg0MWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4MGZhOGZjZjJiZjJiN2UyNDM1ZDc5ODM3MjM4YWQ2MDNkNWFmNGYxYTMwNjRhY2JkMjE0ZDc3YjJmMGM0YzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImI3NmJlNzA0MDYyNGI0ODgzMzI4YWRkYmJhZWRjNTgzMGEwNTBlZDYzODA2ZmYzZmY5NWY1NGU3MTVlNDFlNzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhYjk1NGE0ZWMxYzIxZTQ0MjViMzQzNTQ4NjZiN2FhNTkzMTc0YzljNDEzOWM5MGE2ZmFiYjU3ZWQ0MjM4M2UifQ"
+        },
+        {
+          "resource": "repo://source/repos.c#L140-L150",
+          "version": "repo-lines-v1:sha256:4ee9793d8842c95f43e6f8ff98abe7e102f778d47b6100678b6f3149efacfc6a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjllYjQ2NTVlNjA3MmZlZDQ2NTVmMTIxYzliNTIwZjFkYmQ4MzJiYjE2NjZjMGEzZjZkYzFiZjQ1MGMyM2FlZDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYzVlNjNiNTZjZjRkZGIwZDM2NDVlNDFmNzRlNTMxZmQ4ODM4ODg2YTA0ODZiNzBkYjBkMmQyZmRjNzdlODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2OGU1OTY2YmQxMTdhNGEzYmQ0M2MzZTQ1MmQwYTg0Y2JlYWQ0MjZjMjJiODZiZmQzNGE4ODEzNDYzNTMzMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwM2FmMzI1NzVlMmRjMzM1NmI4N2JhYmIyZjhiMDg2NzU5Mjg1ZmUyYTEyNTJhNDQ4MTg1YWZhNjE1OTE1YzkifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T18:31:49.912Z"
+  }
+}

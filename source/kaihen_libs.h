@@ -34,3 +34,7 @@ int kaihen_nro_needed(const char* nro, char names[][64], int max);
 /// the first module cannot be read.
 int kaihen_library_needs(const char* const* modules, int module_count, const char* lib_dir,
                          char names[][64], int max);
+
+/// Reads the display version from an NRO's NACP (its asset section), e.g.
+/// "3.6.1". Returns 0 on success, -1 when the file has no readable NACP.
+int nro_display_version(const char* nro, char* out, size_t out_size);

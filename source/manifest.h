@@ -12,6 +12,7 @@
 #define HBPKG_MAX_PROVIDES 8
 #define HBPKG_LIBRARY_TARGET "sdmc:/kaihen/lib"
 #define HBPKG_SYSTEM_TARGET "sdmc:/kaihen"
+#define HBPKG_SYSTEM_BIN_TARGET "sdmc:/kaihen/bin"
 #define HBPKG_MAX_EXTRACT_ONLY 8
 
 typedef struct {
@@ -45,9 +46,9 @@ typedef struct {
     /// archive is skipped. A path ending in '/' takes that folder.
     char extract_only[HBPKG_MAX_EXTRACT_ONLY][128];
     int extract_only_count;
-    /// kaiHEN's own shared libraries, taken from kaiHEN's release into
-    /// sdmc:/kaihen: the one package that may write the files system.json
-    /// lists. It cannot be removed, since every dynamically linked app needs it.
+    /// Part of kaiHEN itself (its libraries, or RO/HEN from a kaiHEN or okaiHEN
+    /// release): may write the files system.json lists, must name what it
+    /// extracts (extractOnly), and cannot be removed.
     bool system;
 } HbPackage;
 

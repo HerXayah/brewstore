@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "count": 5,
+  "packages": [
+    {
+      "url": "https://github.com/ouncebrew/kaihen",
+      "release_tag": "20261201.1",
+      "asset": "kaiHEN-20261201.1.zip",
+      "download_url": "https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "kaihen",
+      "target": "sdmc:/",
+      "stripPrefix": "sdcard/",
+      "system": true,
+      "extractOnly": [
+        "kaihen/bin/",
+        "kaihen/lib/",
+        "kaihen/system.json",
+        "switch/ounceshell/"
+      ],
+      "marker": "sdmc:/kaihen/bin/hen/main"
+    },
+    {
+      "url": "https://github.com/Doofenshmirtz-Homebrew-Incorporated/okaihen",
+      "release_tag": "20261201.1",
+      "asset": "okaihen.zip",
+      "download_url": "https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "okaihen",
+      "target": "sdmc:/kaihen/bin",
+      "system": true,
+      "extractOnly": [
+        "ro/main",
+        "hen/main"
+      ]
+    },
+    {
+      "url": "https://github.com/ouncebrew/kaihen",
+      "release_tag": "20261201.1",
+      "asset": "kaiHEN-20261201.1.zip",
+      "download_url": "https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "system-without-only",
+      "target": "sdmc:/kaihen/bin",
+      "system": true
+    },
+    {
+      "url": "https://github.com/ouncebrew/kaihen",
+      "release_tag": "20261201.1",
+      "asset": "kaiHEN-20261201.1.zip",
+      "download_url": "https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "app-into-kaihen-bin",
+      "target": "sdmc:/kaihen/bin"
+    },
+    {
+      "url": "https://github.com/ouncebrew/kaihen",
+      "release_tag": "20261201.1",
+      "asset": "kaiHEN-20261201.1.zip",
+      "download_url": "https://github.com/ouncebrew/kaihen/releases/download/20261201.1/kaiHEN-20261201.1.zip",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "name": "system-into-switch",
+      "target": "sdmc:/switch/x",
+      "system": true,
+      "extractOnly": [
+        "a"
+      ]
+    }
+  ]
+}

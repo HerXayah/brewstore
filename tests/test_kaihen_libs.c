@@ -60,6 +60,23 @@ static void write_nro(const char* path, const char* const* needed, int count) {
     fclose(file);
 }
 
+/* An NRO with an asset section whose NACP has a display version. */
+static void write_nro_with_version(const char* path, const char* version) {
+    write_nro(path, NULL, 0);
+    unsigned char assets[0x38];
+    memset(assets, 0, sizeof(assets));
+    memcpy(assets, "ASET", 4);
+    put64(assets + 0x18, sizeof(assets)); /* NACP right after the header */
+    put64(assets + 0x20, 0x4000);
+    static unsigned char nacp[0x4000];
+    memset(nacp, 0, sizeof(nacp));
+    memcpy(nacp + 0x3060, version, strlen(version));
+    FILE* file = fopen(path, "ab");
+    fwrite(assets, 1, sizeof(assets), file);
+    fwrite(nacp, 1, sizeof(nacp), file);
+    fclose(file);
+}
+
 static void write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "wb");
     fputs(text, file);
@@ -121,6 +138,15 @@ int main(void) {
     snprintf(other, sizeof(other), "%s/not-an-nro.nro", app);
     write_text(other, "hello");
     check(kaihen_nro_needed(other, names, 8) == -1, "non-NRO rejected", NULL);
+
+    char version[32] = "";
+    snprintf(other, sizeof(other), "%s/hbmenu.nro", app);
+    write_nro_with_version(other, "1337.69420.l33t");
+    check(nro_display_version(other, version, sizeof(version)) == 0 &&
+              strcmp(version, "1337.69420.l33t") == 0,
+          "NACP display version read", version);
+    check(nro_display_version(path, version, sizeof(version)) == -1,
+          "NRO without assets has no version", NULL);
 
     char err[128] = "";
     snprintf(other, sizeof(other), "%s/missing.json", root);

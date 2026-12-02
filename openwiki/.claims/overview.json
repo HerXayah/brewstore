@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:583639beb58e20e7eb9d324aebabd77517dabda33dacfdff5988308bca1ec1fe",
+  "claims": [
+    {
+      "id": "claim_2bb3adcbff0142df8ef71da9ef42655b",
+      "statement": "main.c defines brewstore as a homebrew browser that downloads GitHub archives, verifies optional SHA-256 and extracts under sdmc:/switch or sdmc:/brewstore, and never handles NSP or NAND content.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L1-L4",
+          "version": "repo-lines-v1:sha256:292ea533dd1ada80b70b4e45ce5ddd0bff412f2a69f3eb6de35016b1f0e0663d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlkNzc5ZGMwNGRlMDkxM2VkYTA1ZjRiNTEyMWU2YmJkODBkOGM2MTBmOWFlMWFmNzQzMjBmM2VhYWI4YmJlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDI2M2Y3NWNhMWQ5NGUwM2Y4MjJiYTAwZDQ1OTFhOTE1MzJlY2I4MTgxZWU1MDY3MDRiMTVkYTRjOTI2ZTI1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ef8aa16fb194c4b9e3919f971f082e4",
+      "statement": "The package-manifest header states the data model deliberately has no installer and no NAND.",
+      "evidence": [
+        {
+          "resource": "repo://source/manifest.h#L1-L5",
+          "version": "repo-lines-v1:sha256:c21919f766034f7a3bcd68d5b46fb34aa3788b6f75592d9988788738c9f2357e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzZkZDJkM2MzYTk1ZDg0YjZlYTk2ZGRjMDg4NWI0MmU2ODEwZjM3YzkzODNkYmYxNzY2NzViYWZiZGVmNDNkMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a7296025c1e34b2595c929dbaf611429",
+      "statement": "The README describes brewstore as a homebrew shop for Switch 2 delivered as brewstore.nro and documents refreshing catalogues with X in the app.",
+      "evidence": [
+        {
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:426902374aba6f31572ff8449bca9f423864e04c7c203f286c346dd73ef154c9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cf230dbc9105472db27f85dbe278f931",
+      "statement": "The build uses devkitPro libounce switch2_rules, source dir source, data dir assets, target brewstore at version 1.3.1, -O2 -fPIE with soft thread pointer, g++ linking and switch.specs.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L1-L38",
+          "version": "repo-lines-v1:sha256:a4a0103526f1b63a8b227d65d6472ff2c6bd5e35fa55dd14f1e4b2d6292e2b80:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViZTIzMGZhMTNhNzZiNDMzMTVjZTY4NGUxZTg0OWM3MTA0ZGI3YWEzMGFmNjlmN2Q5MTE0NGI0YjY2NWUyZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYWY4N2I0NTVlZjhlY2UzYTIyMjU2NDU1NjZlMTMxYmIzYWVhMDI4YTJmM2MyODRkMjUwZDg5Yjk2Y2E2ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzMzNkNzExY2I0YjQwOWJmYmE1M2E5ZGRiZTkxMGFmZWM5NTU3M2NiNDFmYWY0YTdlZmIwODkyNWUwZGZhZDkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6880c9cff152440eb615c0e8f00a1904",
+      "statement": "The linked libraries are minizip, zlib, lzma, libnx and libm, making zlib/minizip/xz the only third-party runtime dependencies.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L36-L38",
+          "version": "repo-lines-v1:sha256:958f92faff2c9fd52e6389763f4a9584c0c26403883ebab41f6deb7956817783:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2M5YTVkNGE2ZmIzZDkyMjM4N2EzYjYwNmI4Yjc1YzFmZmNhYjkyMWI2MjkwNDg0ZWEyNmEyYjIxODY2ZWVmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVhZjg3YjQ1NWVmOGVjZTNhMjIyNTY0NTU2NmUxMzFiYjNhZWEwMjhhMmYzYzI4NGQyNTBkODliOTZjYTZmNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGEzZTM5N2NlNmNhYTUwNmI1NjJmN2YwNGFkMWEyNmQwZTc3NDFiOTc4ODkzYzdjZGIzYzcxNjFkOGY0ODNjYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTMzM2Q3MTFjYjRiNDA5YmZiYTUzYTlkZGJlOTEwYWZlYzk1NTczY2I0MWZhZjRhN2VmYjA4OTI1ZTBkZmFkOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfc3e6f8359a4309bdf82ce6cf93d18a",
+      "statement": "Building requires DEVKITPRO to be set and make to be run, producing brewstore.nro for copying to the SD card.",
+      "evidence": [
+        {
+          "resource": "repo://README.md",
+          "version": "repo-file-v1:sha256:426902374aba6f31572ff8449bca9f423864e04c7c203f286c346dd73ef154c9"
+        },
+        {
+          "resource": "repo://source/main.c#L70-L72",
+          "version": "repo-lines-v1:sha256:0942c2eea50a4c8a064714c7e52874fc543056307de389cd02321ec292759597:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzIzNDZiNjBmODI3NjYzZjljZGQwOWQ3ZTgzYzk0YjljZjk1NzcwMTdlYTdmNDE0ZWRmNDc3NDdjNTc1NzljZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjFjODUyOGQ4M2Y2YmI2YTA0ZDkwN2FjNTAyMzc1NDE3NDYwNTgwMmEzNzJmNjUyMjNiNWYxMmY1NTJkMzg1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTVhYmQ1NTIxZDIxMzUwNWViNjlkZDQ0OTY1MjJjMzA3N2UzNTYzMmNhY2ZiOTE2YTQ3NjkyZWJhNjc5Y2RlYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9ad1e7e01a5146469374060e636a739a",
+      "statement": "The host test binary in tests/ is compiled with the system C compiler, -Werror and address/undefined-behaviour sanitizers, and does not require devkitPro.",
+      "evidence": [
+        {
+          "resource": "repo://tests/Makefile#L1-L6",
+          "version": "repo-lines-v1:sha256:9603c57d9a3adac8583a175956841cb7d1e2f0a2fbb853afd3247e1a0c0123d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU3MGMyMDVjMmI4NTYzZTljOGE4NDdkYzkxZDdkY2Y4M2ZlOGU0NGEyY2NiNmY4NDExZDBkNDQ5Mzk4MTNmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1ODExYmYwZTg2YmJkMzk4ODdjNGVlZmQxMGZiZGQ3YTc1MDMwNjVhZmYxMDA4ODRhOWFjNGZmNTkzYTA2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzRhYTZhYzkxYmFkZWFjNmYwZjFmNTg2MTJhNjRkNDczNDM3N2RjNDA2MjI4YjI1ZjgwZTM2MmI3ZmYyOTAwNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4e906b629fc14c6db18b76549ddb6222",
+      "statement": "main() runs ui_init, migrate_brewstore_root, directory creation, settings_load, repos_load with default-repository migration, http_global_init, then an offline catalogue refresh followed by a fetching refresh only when nothing loaded.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3393-L3452",
+          "version": "repo-lines-v1:sha256:67421862bb87a22a142b0467c86012ccadb0583d50eedb488f1a48a2c45a5bff:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyYjQyNWY0ZjJjZDNlYjBjZGQ4NTVmMWE1Nzc1ZDUwMjE3OTVhNWU5ODM4OGFjYTUxY2EyZjcyYWY0MjNhMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1YjhiNWI0ODU0NTc3YjYwODk1MDYyZWQ1N2Q3NGU2ODE0YTk5YTY0MmNmNjBlNDQyYzE0MzI4NmFjYTQ5NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MDFkMjg4NDczZmMxZjcxNDhjOWM0YjIxNTJlMzc3NzM1NjRiNzM3ZTI4NGE0ZTc2MmYyYzJkNjhhMjQ1ZDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0bf43934a06f4efba58161bc03f994a5",
+      "statement": "A network initialisation failure is non-fatal: g_network_ready stays false and the app continues with cached data.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3441-L3448",
+          "version": "repo-lines-v1:sha256:ad047444b3c3e596b53e42f2d3a9d26d5d93663b79ddfdc5be8abc6cd6f75395:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmI3MmZkZTFhMzM0OWI0ZDUyNTgwYTkwNjJkNzhmNGE3OTA3NThmNzRiOGRkZDU3YWUwYzBmMjZkMjM3Y2VlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDA0YjY1ZjdlM2I2ZGI5ZDQ3M2Q2ZDZmNzY1NTBiZTc3NWFiYmYwODgyMmE5ZTA0MjRlZjU2YWIxODQ0MTkzMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTE2MzQ0NmUzMWY4MjQzNDhlMWI5MGZmNjM2NzBkYzlmMWQ4ZmMwOTAyYTkzM2JlMDcwMDFmOGQ3MGM2NWMxNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_93bbe2aae7a5440b84e3c8185a97bcd0",
+      "statement": "build artifacts (build/, *.elf, *.nro, *.nacp, *.map, *.lst) and the test binary are gitignored, while compile_commands.json is tracked for editor tooling.",
+      "evidence": [
+        {
+          "resource": "repo://.gitignore",
+          "version": "repo-file-v1:sha256:188b7adff0aa9f8e0ce7a5f8b364a5439f1107f0f47c96f1fff9c9445f2ec005"
+        },
+        {
+          "resource": "repo://compile_commands.json",
+          "version": "repo-file-v1:sha256:0a215eaec727656f28a4af17cf80aee228bc4e056e2d41c603ae0e6da9ae5816"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T18:31:49.912Z"
+  }
+}

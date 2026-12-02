@@ -172,6 +172,20 @@ int main(void) {
           "library provides parsed", NULL);
     hb_list_free(&catalog_list);
 
-    printf("all tests passed\n");
-    return 0;
+    memset(err, 0, sizeof(err));
+    check(catalog_load(FIXTURE_DIR "/kaihen-catalog.json", &catalog_list,
+                       &catalog_stats, err, sizeof(err)) == 0 &&
+              catalog_list.count == 2 && catalog_stats.skipped == 3,
+          "kaiHEN and okaiHEN packages kept, misplaced ones skipped", err);
+    check(catalog_list.count == 2 && catalog_list.items[0].system &&
+              catalog_list.items[0].extract_only_count == 4 &&
+              strcmp(catalog_list.items[1].target, "sdmc:/kaihen/bin") == 0,
+          "kaiHEN packages parsed", NULL);
+    hb_list_free(&catalog_list);
+
+    if (failures)
+        fprintf(stderr, "%d test(s) failed\n", failures);
+    else
+        printf("all tests passed\n");
+    return failures ? 1 : 0;
 }

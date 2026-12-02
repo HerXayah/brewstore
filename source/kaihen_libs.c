@@ -202,6 +202,40 @@ done:
     return result;
 }
 
+/* The asset section follows the NRO image: "ASET", a version word, then the
+ * icon, NACP and RomFS as (offset, size) pairs relative to the section. */
+#define ASSET_HEADER_SIZE 0x38
+#define NACP_SIZE 0x4000
+#define NACP_DISPLAY_VERSION 0x3060
+#define NACP_DISPLAY_VERSION_SIZE 0x10
+
+int nro_display_version(const char* nro, char* out, size_t out_size) {
+    FILE* file = fopen(nro, "rb");
+    if (!file)
+        return -1;
+    int result = -1;
+    unsigned char header[NRO_HEADER_SIZE];
+    unsigned char assets[ASSET_HEADER_SIZE];
+    char version[NACP_DISPLAY_VERSION_SIZE + 1];
+    if (!read_at(file, 0, header, sizeof(header)) || memcmp(header + 0x10, "NRO0", 4) != 0)
+        goto done;
+    const uint64_t asset_offset = le32(header + 0x18);
+    if (!read_at(file, asset_offset, assets, sizeof(assets)) || memcmp(assets, "ASET", 4) != 0)
+        goto done;
+    const uint64_t nacp_offset = le64(assets + 0x18);
+    const uint64_t nacp_size = le64(assets + 0x20);
+    if (nacp_size < NACP_SIZE ||
+        !read_at(file, asset_offset + nacp_offset + NACP_DISPLAY_VERSION, version,
+                 NACP_DISPLAY_VERSION_SIZE))
+        goto done;
+    version[NACP_DISPLAY_VERSION_SIZE] = '\0';
+    snprintf(out, out_size, "%s", version);
+    result = 0;
+done:
+    fclose(file);
+    return result;
+}
+
 static bool file_in(const char* directory, const char* name, char* out, size_t out_size) {
     const int written = snprintf(out, out_size, "%s/%s", directory, name);
     return written > 0 && (size_t)written < out_size && access(out, F_OK) == 0;

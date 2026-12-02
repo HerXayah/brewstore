@@ -74,7 +74,8 @@ static int safe_relative(const char* path) {
 static int valid_target(const char* target) {
     static const char prefix[] = "sdmc:/switch/";
     if (strcmp(target, "sdmc:/") == 0 || strcmp(target, "sdmc:/switch") == 0 ||
-        strcmp(target, HBPKG_LIBRARY_TARGET) == 0 || strcmp(target, HBPKG_SYSTEM_TARGET) == 0)
+        strcmp(target, HBPKG_LIBRARY_TARGET) == 0 || strcmp(target, HBPKG_SYSTEM_TARGET) == 0 ||
+        strcmp(target, HBPKG_SYSTEM_BIN_TARGET) == 0)
         return 1;
     if (strncmp(target, prefix, sizeof(prefix) - 1) != 0 || strlen(target) > CATALOG_TARGET_MAX)
         return 0;
@@ -250,16 +251,17 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
     bool system = false;
     if (json_object_get_bool(json, tokens, count, object, "system", &system) == 0)
         pkg->system = system;
-    /* Library packages install their libraries and nothing else. The system
-     * package takes kaiHEN's libraries and system.json from kaiHEN's release,
-     * so it must name exactly what it extracts. */
+    /* Library packages install their libraries and nothing else. System
+     * packages install parts of kaiHEN from its releases, so they must name
+     * exactly what they extract; only they may write into sdmc:/kaihen. */
+    const bool kaihen_target = strcmp(pkg->target, HBPKG_SYSTEM_TARGET) == 0 ||
+                               strcmp(pkg->target, HBPKG_SYSTEM_BIN_TARGET) == 0;
     if (pkg->system) {
-        if (strcmp(pkg->target, HBPKG_SYSTEM_TARGET) != 0 || !pkg->provides_count ||
-            !pkg->extract_only_count)
-            return fail(err, err_size, "a system package needs target " HBPKG_SYSTEM_TARGET
-                                       ", provides and extractOnly");
-    } else if (strcmp(pkg->target, HBPKG_SYSTEM_TARGET) == 0) {
-        return fail(err, err_size, "target " HBPKG_SYSTEM_TARGET " is for kaiHEN's libraries");
+        if ((!kaihen_target && strcmp(pkg->target, "sdmc:/") != 0) || !pkg->extract_only_count)
+            return fail(err, err_size, "a system package needs target sdmc:/, " HBPKG_SYSTEM_TARGET
+                                       " or " HBPKG_SYSTEM_BIN_TARGET ", and extractOnly");
+    } else if (kaihen_target) {
+        return fail(err, err_size, "target sdmc:/kaihen is only for kaiHEN's own packages");
     } else if (pkg->provides_count) {
         if (strcmp(pkg->target, HBPKG_LIBRARY_TARGET) != 0)
             return fail(err, err_size, "a library package needs target " HBPKG_LIBRARY_TARGET);

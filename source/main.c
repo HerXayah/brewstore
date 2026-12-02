@@ -51,6 +51,12 @@
  * public catalogue is regenerated every 8 hours; opening brewstore downloads
  * them again once they are 7 hours 30 minutes old. */
 #define CATALOG_STAMP_PATH CACHE_DIR "/catalog.updated"
+/* brewstore's hbmenu fork (1337.x) shows the apps listed in shortcuts.txt,
+ * wherever they are installed. Stock hbmenu shows only sdmc:/switch, so with
+ * it apps install there and shortcuts.txt is not written. */
+#define HBMENU_PATH "sdmc:/hbmenu.nro"
+#define HBMENU_FORK_VERSION "1337."
+#define STOCK_HBMENU_WARNED BREWSTORE_ROOT "/stock-hbmenu.warned"
 #define CATALOG_MAX_AGE (7 * 60 * 60 + 30 * 60)
 #define DEFAULT_REPO_URL "https://raw.githubusercontent.com/HerXayah/brewstore-repo/main/catalog.json"
 #define LEGACY_DEFAULT_REPO_URL "https://raw.githubusercontent.com/HerXayah/brewstore-repo/main/packages.json"
@@ -146,6 +152,8 @@ static bool g_ignore_b;
 static int g_repo_selected;
 static int g_repo_scroll;
 static bool g_network_ready;
+static bool g_hbmenu_fork;
+static char g_hbmenu_version[32];
 static char g_status[256];
 static char g_manifest_error[256];
 static bool g_cache_corrupt;
@@ -252,6 +260,16 @@ static bool read_state(const HbPackage* package, char* version, size_t version_s
     }
     fclose(file);
     return true;
+}
+
+/* Where packages without a fixed target install. Stock hbmenu lists only the
+ * entries directly in sdmc:/switch, and shows a folder there as an app only
+ * when it holds <folder>.nro or a single NRO; anything deeper is a folder to
+ * open, and anything outside sdmc:/switch is not shown. So with stock hbmenu
+ * apps go to sdmc:/switch/<name>; the fork shows them anywhere through
+ * shortcuts.txt. */
+static const char* install_root(void) {
+    return g_hbmenu_fork ? g_settings.default_install_path : "sdmc:/switch";
 }
 
 static bool directory_nonempty(const char* path) {
@@ -835,6 +853,7 @@ typedef struct {
     const char* name;
     int count;
     u32 colors[6];
+    u32 hoist; /* a triangle over the stripes at the left edge, or 0 */
 } ButtonTheme;
 
 static const ButtonTheme kButtonThemes[BUTTON_THEME_COUNT] = {
@@ -859,7 +878,46 @@ static const ButtonTheme kButtonThemes[BUTTON_THEME_COUNT] = {
                       RGBA8(156, 89, 209, 255), RGBA8(0, 0, 0, 255)}},
     {"Asexual", 4, {RGBA8(0, 0, 0, 255), RGBA8(163, 163, 163, 255),
                     RGBA8(255, 255, 255, 255), RGBA8(128, 0, 128, 255)}},
+    {"Palestine", 3, {RGBA8(0, 0, 0, 255), RGBA8(255, 255, 255, 255),
+                      RGBA8(0, 122, 61, 255)},
+     RGBA8(206, 17, 38, 255)},
 };
+
+/* The order Settings offers the themes in. */
+static const int button_theme_order[BUTTON_THEME_COUNT] = {
+    BUTTON_THEME_PALESTINE, BUTTON_THEME_TRANS, BUTTON_THEME_LIGHT_BLUE,
+    BUTTON_THEME_LESBIAN, BUTTON_THEME_AROMANTIC, BUTTON_THEME_GAY,
+    BUTTON_THEME_BISEXUAL, BUTTON_THEME_PANSEXUAL, BUTTON_THEME_NONBINARY,
+    BUTTON_THEME_ASEXUAL,
+};
+
+static const ButtonTheme* current_button_theme(void) {
+    int theme = g_settings.button_theme;
+    if (theme < 0 || theme >= BUTTON_THEME_COUNT)
+        theme = DEFAULT_BUTTON_THEME;
+    return &kButtonThemes[theme];
+}
+
+/* Horizontal stripes, then the hoist triangle: its base is the left edge and
+ * its tip reaches two thirds of the height in, as on a 1:2 flag. */
+static void fill_button_theme(Ui* ui, const ButtonTheme* style, int x, int y,
+                              int width, int height) {
+    for (int i = 0; i < style->count; i++) {
+        const int top = y + height * i / style->count;
+        const int bottom = y + height * (i + 1) / style->count;
+        ui_rect(ui, x, top, width, bottom - top, style->colors[i]);
+    }
+    if (!style->hoist || height <= 0)
+        return;
+    const int tip = height * 2 / 3 < width ? height * 2 / 3 : width;
+    for (int row = 0; row < height; row++) {
+        const int from_middle = 2 * row + 1 - height; /* in half rows */
+        const int distance = from_middle < 0 ? -from_middle : from_middle;
+        const int length = tip * (height - distance) / height;
+        if (length > 0)
+            ui_rect(ui, x, y + row, length, 1, style->hoist);
+    }
+}
 
 static const char* button_theme_name(int theme) {
     if (theme < 0 || theme >= BUTTON_THEME_COUNT)
@@ -869,15 +927,8 @@ static const char* button_theme_name(int theme) {
 
 static void draw_primary_button(Ui* ui, int x, int y, int width, int height,
                                const char* label) {
-    int theme = g_settings.button_theme;
-    if (theme < 0 || theme >= BUTTON_THEME_COUNT)
-        theme = DEFAULT_BUTTON_THEME;
-    const ButtonTheme* style = &kButtonThemes[theme];
-    for (int i = 0; i < style->count; i++) {
-        const int top = y + height * i / style->count;
-        const int bottom = y + height * (i + 1) / style->count;
-        ui_rect(ui, x, top, width, bottom - top, style->colors[i]);
-    }
+    const ButtonTheme* style = current_button_theme();
+    fill_button_theme(ui, style, x, y, width, height);
     const int text_width = ui_text_width(ui, label, 15);
     const int text_x = x + (width - text_width) / 2;
     const int text_y = y + 13;
@@ -1316,8 +1367,8 @@ static void draw_versions(Ui* ui) {
 static void draw_settings(Ui* ui) {
     if (!ui)
         return;
-    if (g_setting_row > 6)
-        g_setting_row = 6;
+    if (g_setting_row > 5)
+        g_setting_row = 5;
 
     ui_begin(ui);
     ui_clear(ui, COLOR_BACKGROUND);
@@ -1327,8 +1378,15 @@ static void draw_settings(Ui* ui) {
     if (g_setting_row == 0)
         ui_rect(ui, 24, 88, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
     ui_text(ui, 40, 98, "Default install path", 17, COLOR_TEXT);
-    ui_text_truncated(ui, 40, 124, g_settings.default_install_path, 15, COLOR_ACCENT,
-                      UI_WIDTH - 80);
+    if (strcmp(install_root(), g_settings.default_install_path) == 0) {
+        ui_text_truncated(ui, 40, 124, g_settings.default_install_path, 15, COLOR_ACCENT,
+                          UI_WIDTH - 80);
+    } else {
+        char path[320];
+        snprintf(path, sizeof(path), "%.200s (sdmc:/switch with stock hbmenu)",
+                 g_settings.default_install_path);
+        ui_text_truncated(ui, 40, 124, path, 15, COLOR_MUTED, UI_WIDTH - 80);
+    }
 
     if (g_setting_row == 1)
         ui_rect(ui, 24, 156, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
@@ -1346,9 +1404,11 @@ static void draw_settings(Ui* ui) {
 
     if (g_setting_row == 3)
         ui_rect(ui, 24, 292, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
-    ui_text(ui, 40, 302, "Ignore SHA-256 mismatch (dangerous)", 17, COLOR_TEXT);
-    ui_text(ui, 40, 328, g_settings.ignore_sha ? "On" : "Off", 15,
-            g_settings.ignore_sha ? COLOR_ACCENT : COLOR_MUTED);
+    ui_text(ui, 40, 302, "Be able to do (potentially) dangerous shite", 17, COLOR_TEXT);
+    ui_text(ui, 40, 328, g_settings.dangerous
+                             ? "On: ignores SHA-256 mismatches, removes libraries apps still need"
+                             : "Off", 15,
+            g_settings.dangerous ? COLOR_ACCENT : COLOR_MUTED);
 
     if (g_setting_row == 4)
         ui_rect(ui, 24, 360, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
@@ -1358,14 +1418,11 @@ static void draw_settings(Ui* ui) {
 
     if (g_setting_row == 5)
         ui_rect(ui, 24, 428, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
-    ui_text(ui, 40, 438, "Remove libraries that apps still need (dangerous)", 17, COLOR_TEXT);
-    ui_text(ui, 40, 464, g_settings.force_remove_libraries ? "On" : "Off", 15,
-            g_settings.force_remove_libraries ? COLOR_ACCENT : COLOR_MUTED);
+    ui_text(ui, 40, 438, "Clear catalog cache", 17, COLOR_TEXT);
+    ui_text(ui, 40, 464, "Delete downloaded manifests and refresh", 13, COLOR_MUTED);
 
-    if (g_setting_row == 6)
-        ui_rect(ui, 24, 496, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
-    ui_text(ui, 40, 506, "Clear catalog cache", 17, COLOR_TEXT);
-    ui_text(ui, 40, 532, "Delete downloaded manifests and refresh", 13, COLOR_MUTED);
+    /* Which hbmenu was found: the stock one, or brewstore's fork. */
+    ui_text(ui, 24, 638, g_hbmenu_fork ? "clownce" : "official", 12, COLOR_MUTED);
 
     ui_rect(ui, 0, 660, UI_WIDTH, 60, COLOR_PANEL);
     if (g_status[0])
@@ -1376,8 +1433,13 @@ static void draw_settings(Ui* ui) {
 
 static void cycle_button_theme(int delta) {
     const int previous = g_settings.button_theme;
-    const int next = (previous + (delta < 0 ? BUTTON_THEME_COUNT - 1 : 1)) %
-                     BUTTON_THEME_COUNT;
+    int position = 0;
+    for (int i = 0; i < BUTTON_THEME_COUNT; i++) {
+        if (button_theme_order[i] == previous)
+            position = i;
+    }
+    position = (position + (delta < 0 ? BUTTON_THEME_COUNT - 1 : 1)) % BUTTON_THEME_COUNT;
+    const int next = button_theme_order[position];
     g_settings.button_theme = next;
     char error[128] = {0};
     if (settings_save(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0) {
@@ -1410,29 +1472,15 @@ static void toggle_animations(void) {
     draw_settings(g_ui);
 }
 
-static void toggle_force_remove_libraries(void) {
-    const bool previous = g_settings.force_remove_libraries;
-    g_settings.force_remove_libraries = !previous;
+static void toggle_dangerous(void) {
+    const bool previous = g_settings.dangerous;
+    g_settings.dangerous = !previous;
     char error[128] = {0};
     if (settings_save(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0) {
-        g_settings.force_remove_libraries = previous;
+        g_settings.dangerous = previous;
         set_status("Could not save settings: %s", error);
     } else {
-        set_status("Remove libraries that apps still need: %s.",
-                   g_settings.force_remove_libraries ? "On" : "Off");
-    }
-    draw_settings(g_ui);
-}
-
-static void toggle_ignore_sha(void) {
-    const bool previous = g_settings.ignore_sha;
-    g_settings.ignore_sha = !previous;
-    char error[128] = {0};
-    if (settings_save(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0) {
-        g_settings.ignore_sha = previous;
-        set_status("Could not save settings: %s", error);
-    } else {
-        set_status("Ignore SHA-256 mismatch: %s.", g_settings.ignore_sha ? "On" : "Off");
+        set_status("(Potentially) dangerous shite: %s.", g_settings.dangerous ? "On" : "Off");
     }
     draw_settings(g_ui);
 }
@@ -1512,15 +1560,7 @@ typedef struct {
 static void draw_theme_bar(Ui* ui, int x, int y, int width, int height) {
     if (width <= 0)
         return;
-    int theme = g_settings.button_theme;
-    if (theme < 0 || theme >= BUTTON_THEME_COUNT)
-        theme = DEFAULT_BUTTON_THEME;
-    const ButtonTheme* style = &kButtonThemes[theme];
-    for (int i = 0; i < style->count; i++) {
-        const int top = y + height * i / style->count;
-        const int bottom = y + height * (i + 1) / style->count;
-        ui_rect(ui, x, top, width, bottom - top, style->colors[i]);
-    }
+    fill_button_theme(ui, current_button_theme(), x, y, width, height);
 }
 
 static void draw_progress_gif(Ui* ui) {
@@ -2128,6 +2168,8 @@ static void preserve_hbmenu_star(const char* old_nro, const char* new_nro) {
 }
 
 static void update_shortcut(const HbPackage* package, const char* installed_file) {
+    if (!g_hbmenu_fork)
+        return; /* stock hbmenu does not read shortcuts.txt */
     char nro[512];
     if (package->shortcut &&
         shortcut_target(package, installed_file, nro, sizeof(nro)))
@@ -2496,7 +2538,7 @@ static void install_package(const HbPackage* package, PadState* pad,
     char hash[65];
     snprintf(hash, sizeof(hash), "%s", job.hash);
     const char* expected_sha = choice ? choice->sha256 : package->sha256;
-    if (!g_settings.ignore_sha && expected_sha[0] &&
+    if (!g_settings.dangerous && expected_sha[0] &&
         strcasecmp(hash, expected_sha) != 0) {
         remove(cache);
         set_status("SHA-256 mismatch.");
@@ -2738,13 +2780,13 @@ static void remove_unused_libraries(char* removed, size_t removed_size) {
 
 static void remove_package(const HbPackage* package) {
     if (package->system) {
-        set_status("%s cannot be removed: dynamically linked apps need them.", package->title);
+        set_status("%s is part of kaiHEN and cannot be removed.", package->title);
         draw_shop(g_ui);
         return;
     }
     char user[96];
     const bool needed = library_user(package, user, sizeof(user));
-    if (needed && !g_settings.force_remove_libraries) {
+    if (needed && !g_settings.dangerous) {
         set_status("%s is still needed by %s.", package->title, user);
         draw_shop(g_ui);
         return;
@@ -2830,7 +2872,7 @@ static bool batch_prepare(PreparedPackage* prepared, HbPackage* package, int ind
     }
     snprintf(prepared->hash, sizeof(prepared->hash), "%s", job.hash);
     const char* expected_sha = package->sha256;
-    if (!g_settings.ignore_sha && expected_sha[0] &&
+    if (!g_settings.dangerous && expected_sha[0] &&
         strcasecmp(prepared->hash, expected_sha) != 0) {
         snprintf(prepared->error, sizeof(prepared->error), "SHA-256 mismatch");
         remove(prepared->cache);
@@ -2930,6 +2972,126 @@ static bool batch_install(const PreparedPackage* prepared) {
     reload_system_libraries(package);
     resolve_libraries(package, new_file);
     return true;
+}
+
+/* Installing kaiHEN or okaiHEN replaces kaiHEN's own files on the SD card, so
+ * warn first: OK installs, "Don't remind me" installs and saves that choice, B
+ * cancels. Library packages are system packages too but only add libraries, so
+ * they install without it. */
+static struct {
+    bool open;
+    bool second;            /* the second button is selected */
+    HbPackage* current;     /* shop / context menu install */
+    HbPackage chosen;       /* Versions screen install: the package at that release */
+    ReleaseChoice choice;
+    bool has_choice;
+} g_install_prompt;
+
+static bool replaces_kaihen(const HbPackage* package) {
+    return package && package->system && !package->provides_count;
+}
+
+static bool install_needs_warning(void) {
+    if (g_settings.mute_kaihen_warning)
+        return false;
+    if (g_install_prompt.has_choice || !g_marked_count)
+        return replaces_kaihen(g_install_prompt.has_choice ? &g_install_prompt.chosen
+                                                           : g_install_prompt.current);
+    for (int i = 0; i < g_manifest.count; i++) {
+        if (is_marked(&g_manifest.items[i]) && replaces_kaihen(&g_manifest.items[i]))
+            return true;
+    }
+    return false;
+}
+
+static void draw_prompt_panel(Ui* ui, const char* title, const char* text,
+                              const char* first, const char* second, const char* footer) {
+    ui_begin(ui);
+    ui_clear(ui, COLOR_BACKGROUND);
+    draw_shop_content(ui);
+    ui_rect(ui, 0, 0, UI_WIDTH, UI_HEIGHT, RGBA8(0, 0, 0, 170));
+
+    const int panel_w = 720;
+    const int panel_h = 330;
+    const int panel_x = (UI_WIDTH - panel_w) / 2;
+    const int panel_y = (UI_HEIGHT - panel_h) / 2;
+    ui_rect(ui, panel_x, panel_y, panel_w, panel_h, COLOR_PANEL);
+    ui_rect(ui, panel_x, panel_y, panel_w, 3, COLOR_ACCENT);
+    ui_text(ui, panel_x + 28, panel_y + 22, title, 22, COLOR_TEXT);
+    ui_text_wrap(ui, panel_x + 28, panel_y + 66, text, 15, COLOR_MUTED, panel_w - 56, 6, 22);
+
+    const char* labels[] = {first, second};
+    const int button_w = 300;
+    const int button_y = panel_y + panel_h - 92;
+    for (int i = 0; i < 2; i++) {
+        const bool selected = (i == 1) == g_install_prompt.second;
+        const int x = panel_x + 28 + i * (button_w + 64);
+        ui_rect(ui, x, button_y, button_w, 46, selected ? COLOR_ACCENT : COLOR_CARD);
+        const int width = ui_text_width(ui, labels[i], 17);
+        ui_text(ui, x + (button_w - width) / 2, button_y + 13, labels[i], 17,
+                selected ? COLOR_TEXT : COLOR_MUTED);
+    }
+    const int footer_width = ui_text_width(ui, footer, 12);
+    ui_text(ui, panel_x + (panel_w - footer_width) / 2, panel_y + panel_h - 26, footer, 12,
+            COLOR_MUTED);
+    ui_end(ui);
+}
+
+static void draw_install_prompt(Ui* ui) {
+    if (!ui)
+        return;
+    draw_prompt_panel(ui, "This may be dangerous",
+                      "This replaces kaiHEN's own files on the SD card: RO, HEN, the game "
+                      "loader and the shared libraries. A broken or mismatched build can stop "
+                      "kaiHEN or homebrew from starting until the PC launcher copies its "
+                      "kaiHEN again. Install only if you know what you are doing.",
+                      "OK", "Don't remind me", "Left/Right select   A install   B cancel");
+}
+
+static void install_selected_or_current(HbPackage* current, PadState* pad);
+
+static void run_pending_install(void) {
+    g_install_prompt.open = false;
+    if (g_install_prompt.has_choice)
+        install_package(&g_install_prompt.chosen, g_pad, &g_install_prompt.choice);
+    else
+        install_selected_or_current(g_install_prompt.current, g_pad);
+}
+
+/* Starts an install from the shop or the context menu (choice NULL), or from
+ * the Versions screen. */
+static void request_install(HbPackage* current, const HbPackage* chosen,
+                            const ReleaseChoice* choice) {
+    memset(&g_install_prompt, 0, sizeof(g_install_prompt));
+    g_install_prompt.current = current;
+    g_install_prompt.has_choice = choice != NULL;
+    if (choice) {
+        g_install_prompt.chosen = *chosen;
+        g_install_prompt.choice = *choice;
+    }
+    if (install_needs_warning()) {
+        g_install_prompt.open = true;
+        draw_install_prompt(g_ui);
+        return;
+    }
+    run_pending_install();
+}
+
+/* A on the open popup: the first or second button. */
+static void answer_install_prompt(void) {
+    if (g_install_prompt.second) {
+        g_settings.mute_kaihen_warning = true;
+        char error[128] = {0};
+        if (settings_save(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0)
+            set_status("Could not save settings: %s", error);
+    }
+    run_pending_install();
+}
+
+static void cancel_install_prompt(void) {
+    g_install_prompt.open = false;
+    set_status("Install cancelled.");
+    draw_shop(g_ui);
 }
 
 static void install_selected_or_current(HbPackage* current, PadState* pad) {
@@ -3060,7 +3222,7 @@ static void context_action(void) {
     switch (g_context_selected) {
         case 0:
             g_context_menu = false;
-            install_selected_or_current(package, g_pad);
+            request_install(package, NULL, NULL);
             return;
         case 1:
             g_context_menu = false;
@@ -3107,10 +3269,11 @@ static bool append_package(HbPackage package) {
             return true;
     }
     if (!package.target_explicit) {
-        const size_t path_length = strlen(g_settings.default_install_path);
+        const char* root = install_root();
+        const size_t path_length = strlen(root);
         const size_t name_length = strlen(package.name);
         if (path_length + 1 + name_length + 1 <= sizeof(package.target)) {
-            memcpy(package.target, g_settings.default_install_path, path_length);
+            memcpy(package.target, root, path_length);
             package.target[path_length] = '/';
             memcpy(package.target + path_length + 1, package.name,
                    name_length + 1);
@@ -3296,6 +3459,29 @@ static bool load_catalog_file(const char* path, const char* base, bool fetch,
     }
     free(manifest);
     return true;
+}
+
+static void detect_hbmenu(void) {
+    g_hbmenu_version[0] = '\0';
+    nro_display_version(HBMENU_PATH, g_hbmenu_version, sizeof(g_hbmenu_version));
+    g_hbmenu_fork = strncmp(g_hbmenu_version, HBMENU_FORK_VERSION,
+                            sizeof(HBMENU_FORK_VERSION) - 1) == 0;
+    if (g_hbmenu_fork)
+        remove(STOCK_HBMENU_WARNED); /* warn again if the fork is replaced later */
+}
+
+/* Once, after the catalogues loaded (which sets the status line): apps that an
+ * earlier install put outside sdmc:/switch are hidden by stock hbmenu. */
+static void warn_hidden_apps(void) {
+    if (g_hbmenu_fork || strcmp(g_settings.default_install_path, "sdmc:/switch") == 0 ||
+        !directory_nonempty(g_settings.default_install_path) ||
+        access(STOCK_HBMENU_WARNED, F_OK) == 0)
+        return;
+    set_status("Stock hbmenu: apps in %.80s are hidden. Reinstall them to move them to "
+               "sdmc:/switch.", g_settings.default_install_path);
+    FILE* marker = fopen(STOCK_HBMENU_WARNED, "wb");
+    if (marker)
+        fclose(marker);
 }
 
 static bool catalogs_stale(void) {
@@ -3875,6 +4061,7 @@ int main(void) {
 
     if (kaihen_system_load(KAIHEN_SYSTEM_JSON, error, sizeof(error)) != 0)
         snprintf(g_status, sizeof(g_status), "%s", error);
+    detect_hbmenu();
 
     hidInitializeKeyboard();
     draw_loading(&ui, "Updating catalogs...");
@@ -3883,6 +4070,7 @@ int main(void) {
         draw_loading(&ui, "Updating catalogs...");
         refresh_catalogs(true);
     }
+    warn_hidden_apps();
     draw_shop(&ui);
 
     while (!g_quit && appletMainLoop()) {
@@ -3972,6 +4160,20 @@ int main(void) {
             continue;
         }
 
+        if (g_install_prompt.open) {
+            if ((down & (HidNpadButton_Left | HidNpadButton_Right)) || key_left || key_right) {
+                g_install_prompt.second = !g_install_prompt.second;
+                draw_install_prompt(&ui);
+            } else if ((down & HidNpadButton_A) || key_accept) {
+                answer_install_prompt();
+            } else if ((down & HidNpadButton_B) || key_exit) {
+                g_ignore_b = true;
+                cancel_install_prompt();
+            }
+            memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
+            continue;
+        }
+
         if (g_users_screen) {
             bool changed = false;
             if ((down & HidNpadButton_B) || key_exit) {
@@ -4014,7 +4216,7 @@ int main(void) {
                 HbPackage chosen = *g_version_package;
                 snprintf(chosen.version, sizeof(chosen.version), "%.31s", choice.tag);
                 g_versions_screen = false;
-                install_package(&chosen, &pad, &choice);
+                request_install(g_version_package, &chosen, &choice);
             }
             memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
             if (changed)
@@ -4038,7 +4240,7 @@ int main(void) {
                 g_setting_row--;
                 changed = true;
             } else if (((down & HidNpadButton_Down) || key_down) &&
-                       g_setting_row < 6) {
+                       g_setting_row < 5) {
                 g_setting_row++;
                 changed = true;
             } else if (g_setting_row == 2 &&
@@ -4048,16 +4250,12 @@ int main(void) {
             } else if (g_setting_row == 3 &&
                        ((down & (HidNpadButton_Left | HidNpadButton_Right)) ||
                         key_left || key_right)) {
-                toggle_ignore_sha();
+                toggle_dangerous();
             } else if (g_setting_row == 4 &&
                        ((down & (HidNpadButton_Left | HidNpadButton_Right)) ||
                         key_left || key_right)) {
                 toggle_animations();
             } else if (g_setting_row == 5 &&
-                       ((down & (HidNpadButton_A | HidNpadButton_Left | HidNpadButton_Right)) ||
-                        key_accept || key_left || key_right)) {
-                toggle_force_remove_libraries();
-            } else if (g_setting_row == 6 &&
                        ((down & HidNpadButton_A) || key_accept)) {
                 clear_catalog_cache();
             } else if ((down & HidNpadButton_A) || key_accept) {
@@ -4068,7 +4266,7 @@ int main(void) {
                 else if (g_setting_row == 2)
                     cycle_button_theme(1);
                 else if (g_setting_row == 3)
-                    toggle_ignore_sha();
+                    toggle_dangerous();
                 else
                     toggle_animations();
             }
@@ -4212,7 +4410,7 @@ int main(void) {
         } else if (visible_count() && ((down & HidNpadButton_A) || key_accept)) {
             HbPackage* package = visible_package(g_selected);
             if (package) {
-                install_selected_or_current(package, &pad);
+                request_install(package, NULL, NULL);
                 changed = true;
             }
         }

@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:38fa695e6bc822085cae4533b460c24474b96508da8a8aeba3c45d14763729f9",
+  "claims": [
+    {
+      "id": "claim_a76571d581164514aa7159eb1ab84ed1",
+      "statement": "The test binary is built with gcc, -std=c11 -Wall -Wextra -Werror -g -O1 and address/undefined-behaviour sanitizers, compiling the real source/manifest.c, json_util.c, path_safe.c and catalog.c.",
+      "evidence": [
+        {
+          "resource": "repo://tests/Makefile#L1-L17",
+          "version": "repo-lines-v1:sha256:e9b76711c620832a4c9aae7533bd8e29d36f4e8d6f14d0b26ec3f97a22cad410:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1NzBjMjA1YzJiODU2M2U5YzhhODQ3ZGM5MWQ3ZGNmODNmZThlNDRhMmNjYjZmODQxMWQwZDQ0OTM5ODEzZmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzNzExZDgxNTU5MGQ4ZjlhNWY1YjY2ZmE4NjUyMWRkOTBmMDNiYjFhN2ZiM2RjZGE3ZmVkZTZhN2Y0OTkwOTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6515235b8e3943bab3fabb6f29f59527",
+      "statement": "CPPFLAGS adds ../source to the include path and 'make test' both builds test_catalog and executes it.",
+      "evidence": [
+        {
+          "resource": "repo://tests/Makefile#L10-L11",
+          "version": "repo-lines-v1:sha256:3f6fe54d540c090f8df4786411b0c0cb8d7bc03c01c3edddcc1500c060847ff6:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzkxM2Q0MzYwNzkyYTRlYTU1OTgzNjY4NzFkZWIzMWUzN2UyMzFjN2QwMDAwZjhkNjVkZDNjMmI1ZWUwMTJiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDY4MzU2NjZmZmM3NWU4ZDQ4NDkwYjNiYzA3MDNkYzdiMWY5ZTQ3MDYxODcyMmFjY2RlMzAzMzBlM2I0ODU5NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRhYTZhYzkxYmFkZWFjNmYwZjFmNTg2MTJhNjRkNDczNDM3N2RjNDA2MjI4YjI1ZjgwZTM2MmI3ZmYyOTAwNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTFhYTRiYjA4YzljOTM3NGU0NGNlODA4ZGEyNDc4Y2RhNzAwYmRiYTMwMDVjOTIxYmY2MjdhNjgyOWM5MjlhOSJ9"
+        },
+        {
+          "resource": "repo://tests/Makefile#L4-L5",
+          "version": "repo-lines-v1:sha256:78d16558d91e5af603a7f30da05a9430f3e81bf0b9b8afd52d6eea4f81a966e0:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRkNmNhYTg0YjYwNjBhMzRiZDMzNzI0ZTE3ZTkxNTI4ODJkYzU1N2RhOTVkMjk0NDQyYTZmZmY2NDcxZTkwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODBmMzQ2OTk3YjE2YWQ4Njk3Njg4NDNjODA5ODIzMDRhYjk5ZDJlMDBjM2I2NjE5YTg2YjZkY2I3ODk3Y2E0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTM4MTM5NWQwNGNlMjFmYjFkODAwN2NhNzY0MDM4ZjRhNzM5M2U1ZTQzYTkxOGJhMTY0NTU1OGVhZDhmMWU3YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWZmZjE1MDA2YTEyZWQzYzg2MDgxOGUwZTU4ZWIzYzNlNTEyM2ZlOTdmYTYyZGQ3YTY0ZWM3ODU0YTc4OTNhZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fd0d22ea26014f1f85aa58afe44012ea",
+      "statement": "The harness uses a single check() function that prints PASS or FAIL per assertion and makes main return 1 when any check failed.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_catalog.c#L14-L27",
+          "version": "repo-lines-v1:sha256:5723b60593ad1590069bc551507528528abc73e3c0c55042b62fd6dd1eda2bba:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2OTg4YzA5NTBmMGY5YmFjZWZkNTliYWRlNDk1MTczZjcwMjFiYmIxY2NjNjBjNDQzN2E2YjhkOWY2NzE0OTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFhOTFiZmNlOTcwMmRjMDFkMmRiNmMxYjVmNzdmODg5Y2Y3ZDQyZjMyZmM3MjE5MThmMzRjOWVhY2YyNDFkYmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVkMDA2MGQ3NjhlMTk4YmNhMDA3NmQwYzI3MzhjYzNlZjMzNDI4OTg4NzJkZWViYjI5OGJmZTk1MWVlNGJjMTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9e8826ca9d6456cb1db958b8218704e",
+      "statement": "Fixtures are located through a FIXTURE_DIR macro defaulting to 'fixtures', so the binary runs from tests/.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_catalog.c#L9-L12",
+          "version": "repo-lines-v1:sha256:326c49ebd201af9173edd74053952112e1131c992c36099fc8b39d4851c3ac95:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWY5ZDU2MWUzNTNmMjhjMWIyMDNkZjViNjlhZDBmZDBiM2MwZTAzMjAwZjhkNDg4NGNjOWJiYzg3OTk4ODNjNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGUwOGMzNzUzOWZhOTU3OWMyNDQyN2Q3NTBmMDJiZDc0Njk5NWFmYWYwN2YxNmQwMWFlZDM3NDU1ZWIxNzhhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2NmMzQwM2QwMjQ2ZWE2MGFjNjEyZmUwYzUzZTY2OGQ0ODBmNGJkMzI2NGY4MmVlZWIyZGJlYTY5ZDhkYzBjZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b208561ae2004625bc97b357abea8901",
+      "statement": "Catalogue fixtures assert the load, -1 rejection and -2 legacy-detected outcomes, including count mismatch, missing packages, oversize and duplicate names with skipped counts.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_catalog.c#L49-L135",
+          "version": "repo-lines-v1:sha256:eb9df633f7b8340594c6de659582f67fc6dde9746316be981e4f026a7bf22170:eyJzZWxlY3RlZExpbmVDb3VudCI6ODcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YjQwOWMxYTE2YWY3ZDU0NWQzMzdmYzJkMmQ3ZmFmZThlZWY0MWIzMzIwNWVlNTVkOGVlODY5NGI4ZjY5ODUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUxOTZlZGI5MDUwYWE1ZmI4YTdlMGQ5YTYxNTYwYWYwOTAxOWVlNzhmMzA4YTMyYTkyNWUxZDBmNmJiMGM4ZTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmMjNjNmE1ZjNkOWM0YmYxNWQwMDU5M2UxYTE5MjE4YTgyY2E3M2U2MjA5YzFkZGIyZmVhZTg1NTFhYWRiNzMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_a22e47ec046c457db0744504371b8284",
+      "statement": "The oversize fixtures are literal 1 MiB + 1 byte and 260 KiB files, exercising the byte caps end to end.",
+      "evidence": [
+        {
+          "resource": "repo://tests/fixtures/oversize-catalog.json",
+          "version": "repo-file-v1:sha256:9d78de4e5b12fc166bed811cd230621ea1e1e353553fe31b92a73bfbf45d68ee"
+        },
+        {
+          "resource": "repo://tests/fixtures/oversize.json",
+          "version": "repo-file-v1:sha256:3efed8e2d64c09e05acbe931f2a0d80a039937d1b27e99d74eaf403a085d272a"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f283b98178d47c6a36901ca9e1d33c3",
+      "statement": "A non-fixture check pushes 5000 packages through hb_list_push, verifies count and last element, and confirms hb_list_free resets to NULL with zero count and capacity.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_catalog.c#L135-L155",
+          "version": "repo-lines-v1:sha256:b1f4bda9036d475dcc56506064786e6b4e3167a153f95a9d826a6d0affc83284:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4M2Y2YmI5NzNlOGIyOTAyYWJiOGFlMmI1NWE1ZTUxNmJjODM0OWI2ZDIxMWVlZTE0YmRkMWEyMDFkNTAwZjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUxYTQ2MmE1ODNjYmFhZDllMjM2MTQyZTJjODAzZDZkYzA2ZDQ2MTdmYjExNGY0MjRhMWZiNDRhMTQyODBlMTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3ZTc5ZGI1NTNhYzE0MzJlNjM0MzhhMjQ0NzgwM2NhMGJhYmUzYjM1ZTYyMmRiMGM3ODNiZTlmMDljM2UzYzEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_5e4c84cb16ab48098dcb39d6b57c8761",
+      "statement": "The path predicate checks accept 'switch/example' and reject traversal, absolute paths, backslashes and colons.",
+      "evidence": [
+        {
+          "resource": "repo://tests/test_catalog.c#L156-L163",
+          "version": "repo-lines-v1:sha256:393961cf5e1bb08fcce4525352ed71d2cdbcb5f131804395ce1cc6385556e2b3:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRkNWQwZGY1MjE1ODQ4MGMyYWQzY2E3NmM2MDNjZjE2MmVhNTcxYWU0YzM2MWZhYzY3NDkxYTk1NjMzMTBjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjc4MjMzY2I2MTFkMmYyNmZkNmIwZWRlMjNlNjZkM2Q3YTYxOTJhYjk1OGNmMDRjM2EwZDJhMzVmMDU1MGNjMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTI2ODU2Y2ZkYzczZDE1NTBjMWM2NzkwYmI4NDM5NTFjYjc0YzkxNGI2MzllMzQ1NTFiMzg3OTI0ODFlOWI1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdlYjQ0ZGZhMzBlNDUwMGFhNDU4ZThlYWRjMjk5MWE5NmY5NmY2ZWVjNTQwYzNjYWZmZjIwMTY0ZDk4NzAyOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_360a93e9dade4c58816f516d171ff659",
+      "statement": "Only manifest, json_util, path_safe and catalog are compiled into the test binary; the zip, archive, http, release, readme, repos, settings, ui and main units have no host tests.",
+      "evidence": [
+        {
+          "resource": "repo://source/http.c#L1-L3",
+          "version": "repo-lines-v1:sha256:d4169f9e17ac82bda4a3c0dbfe36833643af8555819baec4f74bd180d16fbe9d:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTZmODVlNzVkOWNmZDA0NjQzNzQwNzU5MjUxNDIwOTJkNWRlY2FmNWUwNTUxNzliZmJiN2U4ZmE1MTQ1M2I3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODkwNDI2YWYyOWJiMWMxYTg5M2JlMjcyODMxNGVjYzA4OTViMzk2Yjk2ZTgxZjFmYmE0MGM1NTViMGM3YzY0NCJ9"
+        },
+        {
+          "resource": "repo://tests/Makefile#L6-L7",
+          "version": "repo-lines-v1:sha256:7e03f683bd318c52f7cd5a8449b8e96ab5c7644935384e0abc9aa048db83d531:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1ODExYmYwZTg2YmJkMzk4ODdjNGVlZmQxMGZiZGQ3YTc1MDMwNjVhZmYxMDA4ODRhOWFjNGZmNTkzYTA2NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDA5ZDRlNzM2MzAyYTZmOWEwMWI5OTQ0M2QzMGUxZDAzYzI4YmJkMmEzMGEyYWFiMWEzMGM4OTVhNWYzNmJmOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjM0OTBkMzQ1NDY2NjE2YWUyZjUxYjRkZTgzMTI3YjBhMWVjNGRlYjVjZjdjYjU1ZTNlMDk5NGI3YzE5YzI5YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6f8e38ea195d49d8bffe434439e72ff1",
+      "statement": "version_is_newer is pure and documented but is not included in the test sources, making it the obvious next candidate for coverage.",
+      "evidence": [
+        {
+          "resource": "repo://source/version.h#L4-L6",
+          "version": "repo-lines-v1:sha256:3f160e1dddbb404e01de9815dbcfac3d6c4207cf85000710946c98a98b25ba41:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NlOTMxOTI3ZTlkYjhkMzE5ODI1OTljODQ4YWJhMWZjMjNkMDkwYzIyZjExZDNmMDlkYjg2NzdlMjg2OWU2ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg1ZWRmNGM1ODU3NmJjNjA0YjlhODg5NGIwM2I0ODJmYTRiYzcxZDJkNThmZTU0NzUzOGQwMTA0OGVmZGExOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGJjMDc3MjkxN2ZhZTljZTc5ZTQ4Mjk5NWIyMjg3MWZkNjdiN2VhNmUxYTI5ZjVlYjg2ZWQwMDliZDdhOTBlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjAsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSJ9"
+        },
+        {
+          "resource": "repo://tests/test_catalog.c#L1-L8",
+          "version": "repo-lines-v1:sha256:d9d7a1e3617fc117c05eabf08b6b2f564e3c28c203af2a6de92c2b27b8d42c75:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzg4MGMwZDZmMjkwZmUyOGU0MjVkOWMwZWQzODRkNWZkZjEzNTVjNmIyMDI1ZDAyNWNlZGI0NGM3MmExYzFiNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmYxMDExMTk3MDJmYWQzY2ViNmJkZjQxYjY2YTVjNWE5MzQ0N2U5YjQ2NjE0MzQwODMxNDE4MDIzYmMzNGE4ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d26116ef44c4e6f82568e61bd710e52",
+      "statement": "The compiled tests/test_catalog binary is gitignored so only sources and fixtures are tracked.",
+      "evidence": [
+        {
+          "resource": "repo://.gitignore",
+          "version": "repo-file-v1:sha256:188b7adff0aa9f8e0ce7a5f8b364a5439f1107f0f47c96f1fff9c9445f2ec005"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T18:31:49.912Z"
+  }
+}

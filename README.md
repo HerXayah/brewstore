@@ -17,6 +17,15 @@ Same goes for using custom repositories.
 
 ## Installation
 
+Brewstore works with stock kaiHEN: copy `brewstore.nro` to `sdmc:/switch/`.
+
+With the modified HB-Menu, apps can install anywhere (by default
+`sdmc:/brewstore/apps`) and brewstore adds them to hbmenu through
+`sdmc:/switch/shortcuts.txt`. If you switch back to the stock hbmenu, apps
+installed outside `sdmc:/switch` are hidden; reinstall them to move them.
+
+To use the modified HB-Menu:
+
 - Grab the modified HB-Menu
   - https://github.com/HerXayah/brewstore-repo/releases/download/main/hbmenu.nro
 - Replace the original `hbmenu.nro` in your kaiHEN directory on PC
@@ -44,6 +53,33 @@ Dynamically linked apps need shared libraries in their own folder or in
 Other libraries, such as drako3d, are packages in the store: installing an app
 installs the libraries it needs, and removing the last app that uses a library
 removes the library too.
+
+The **Used by apps** entry in a library's X menu lists the installed apps that
+need it.
+
+## kaiHEN updates
+
+The store has kaiHEN's own pieces as packages:
+
+- **kaiHEN shared libraries**: `sdmc:/kaihen/lib` and `system.json`
+- **kaiHEN**: RO, HEN, the game loader, the libraries and OunceShell (hbmenu is kept)
+- **okaiHEN**: okaiHEN's RO and HEN in `sdmc:/kaihen/bin`
+- **hbmenu (official)**: the stock ounce-hbmenu from the latest kaiHEN release
+
+They only update the SD card. The PC launcher copies its own kaiHEN to the SD
+card every time it runs and keeps `bootstrap.bin` on the PC, so update the
+kaiHEN folder on your PC as well. Brewstore asks before installing kaiHEN or
+okaiHEN; pick **Don't remind me** to skip that warning from then on.
+Brewstore never uninstalls these.
+
+## Settings
+
+- **Be able to do (potentially) dangerous shite**: install downloads whose
+  SHA-256 doesn't match the catalog, and remove libraries that installed apps
+  still need.
+- **Button theme**: Palestine flag by default, Trans flag second.
+- Bottom left shows which hbmenu brewstore found: `clownce` (the modified
+  HB-Menu) or `official`.
 
 ## Dev?
 

@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:96705b7c7a46a74a03e1cce12c9aa710deabb97237c657191a2c1083658e07c0",
+  "claims": [
+    {
+      "id": "claim_c2c7dc4183c14aa799a5b9d823b91db2",
+      "statement": "The project builds with devkitPro and make -j4 into brewstore.nro, and its host tests build and run with the system C compiler plus sanitizers.",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L1-L38",
+          "version": "repo-lines-v1:sha256:a4a0103526f1b63a8b227d65d6472ff2c6bd5e35fa55dd14f1e4b2d6292e2b80:eyJzZWxlY3RlZExpbmVDb3VudCI6MzgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViZTIzMGZhMTNhNzZiNDMzMTVjZTY4NGUxZTg0OWM3MTA0ZGI3YWEzMGFmNjlmN2Q5MTE0NGI0YjY2NWUyZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlYWY4N2I0NTVlZjhlY2UzYTIyMjU2NDU1NjZlMTMxYmIzYWVhMDI4YTJmM2MyODRkMjUwZDg5Yjk2Y2E2ZjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEzMzNkNzExY2I0YjQwOWJmYmE1M2E5ZGRiZTkxMGFmZWM5NTU3M2NiNDFmYWY0YTdlZmIwODkyNWUwZGZhZDkifQ"
+        },
+        {
+          "resource": "repo://tests/Makefile#L1-L6",
+          "version": "repo-lines-v1:sha256:9603c57d9a3adac8583a175956841cb7d1e2f0a2fbb853afd3247e1a0c0123d4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzU3MGMyMDVjMmI4NTYzZTljOGE4NDdkYzkxZDdkY2Y4M2ZlOGU0NGEyY2NiNmY4NDExZDBkNDQ5Mzk4MTNmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjM1ODExYmYwZTg2YmJkMzk4ODdjNGVlZmQxMGZiZGQ3YTc1MDMwNjVhZmYxMDA4ODRhOWFjNGZmNTkzYTA2NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzRhYTZhYzkxYmFkZWFjNmYwZjFmNTg2MTJhNjRkNDczNDM3N2RjNDA2MjI4YjI1ZjgwZTM2MmI3ZmYyOTAwNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_44b10a0956a04971aa12297448ab4cba",
+      "statement": "Brewstore handles only SD-card files and never NAND or NSP content, and the package model deliberately has no installer.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L1-L4",
+          "version": "repo-lines-v1:sha256:292ea533dd1ada80b70b4e45ce5ddd0bff412f2a69f3eb6de35016b1f0e0663d:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlkNzc5ZGMwNGRlMDkxM2VkYTA1ZjRiNTEyMWU2YmJkODBkOGM2MTBmOWFlMWFmNzQzMjBmM2VhYWI4YmJlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDI2M2Y3NWNhMWQ5NGUwM2Y4MjJiYTAwZDQ1OTFhOTE1MzJlY2I4MTgxZWU1MDY3MDRiMTVkYTRjOTI2ZTI1NSJ9"
+        },
+        {
+          "resource": "repo://source/manifest.h#L1-L5",
+          "version": "repo-lines-v1:sha256:c21919f766034f7a3bcd68d5b46fb34aa3788b6f75592d9988788738c9f2357e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzE1MTJmOWJjYzE5Y2UwNWJlMTc0MTA4NTA4NGI2NDg0NDRiYzA4M2UwNzNhYmIwZDIyNzY5NGQ5ZGE3Yjk0NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjAsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTNiMGM0NDI5OGZjMWMxNDlhZmJmNGM4OTk2ZmI5MjQyN2FlNDFlNDY0OWI5MzRjYTQ5NTk5MWI3ODUyYjg1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzZkZDJkM2MzYTk1ZDg0YjZlYTk2ZGRjMDg4NWI0MmU2ODEwZjM3YzkzODNkYmYxNzY2NzViYWZiZGVmNDNkMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_57a3bf0ca5104cea84909693f5fe7221",
+      "statement": "Catalogue entries that fail validation are skipped and counted, while a legacy manifest fails as a whole file, and duplicate names are dropped case-insensitively with the earlier source winning.",
+      "evidence": [
+        {
+          "resource": "repo://source/catalog.c#L262-L296",
+          "version": "repo-lines-v1:sha256:3261a248ca08ab0a6a485f2109dd01aaecb0bc66eab7de416d55721de5522498:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYzVlNjNiNTZjZjRkZGIwZDM2NDVlNDFmNzRlNTMxZmQ4ODM4ODg2YTA0ODZiNzBkYjBkMmQyZmRjNzdlODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwNzA0ZDcxM2Q3MjkyNTM4ZWE5MjIxNGNhODMxNmViMDc0Y2RkMzk1M2FkYmIzZTY3Zjg4YjdiM2Y2YzI0YTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5ODkwMGMyOWViODQ1YmRmZmZjYzVjOTI1YmMyMzAzZWIzNjFiYTY3ZWNhNDEwMmRhZTNmYTIwM2E0NTY3MzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3ZWI0NGRmYTMwZTQ1MDBhYTQ1OGU4ZWFkYzI5OTFhOTZmOTZmNmVlYzU0MGMzY2FmZmYyMDE2NGQ5ODcwMjkifQ"
+        },
+        {
+          "resource": "repo://source/manifest.c#L230-L240",
+          "version": "repo-lines-v1:sha256:e4e6226df14de31a0357c3663e1ad73245b6747e3989c30fae7d4a5a5b7b03eb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2YjA0NDkxNDY5NzIyZTgzNjNhOTRlNDA0NDUzOGUwMTNhMmEyMTdlMzZiMWU1NjhiYTYwYWNiN2I0YzhmMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYzVlNjNiNTZjZjRkZGIwZDM2NDVlNDFmNzRlNTMxZmQ4ODM4ODg2YTA0ODZiNzBkYjBkMmQyZmRjNzdlODYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ2ZDBiY2ZlYjJkNTY0MTIxNzU5NThmYTNiY2M3NzY2YzM0YTUzOTIxMWQzOTVlYmYxMGQ3NWY0OTc1MWNjZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMyMGJmMjRkYWQ1MTc1MjMzMjdiNmMyMTg1Zjc3NmE3ZWQwZWNlYzI2N2I1YTVlOTVlOTk4MTg0ZjA1M2Y0MjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_9267cfecdd34444cbe5e899c78f1cbc6",
+      "statement": "All archive-derived writes go through path_safe_relative, with extraction capped at 1 GiB per entry and 8 GiB per archive.",
+      "evidence": [
+        {
+          "resource": "repo://source/archive.c#L8-L9",
+          "version": "repo-lines-v1:sha256:cbc7b5123360bd428439c3d60fea4400402920051229f7043329445377775a37:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDMxMzliMTg3MTM4YjBhMmIxZmQ5Yjg4OTc0NmNiMjkzZjJkZmMxZWM1MjYxNTNiYjM0NWIxNjE3ZWNhOWVmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDI1NTY4NGM0ZDZjMTUyNzA3Mjk0OTQ1OGM3NTNkZjhjZDE0NjYxMjI1MWQ0YmEzZmUzYjIyYTdlMDYzY2VjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg4OGNjZTQyZjFiNjc4MzlhNjI0OWU4ZGIyYThiMzQ0YmFiMjU1MTQ4ZDcyYWQyZmMzNjM0MGZkNzBhOGI1MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzA5OTc3OGFjMTVlNGZkZmViODllN2QxNjhmMDkyZjY0NzAzZTJjMTIyY2IwYTRmMDkwZDY5MWU1YzE4ZDI5NyJ9"
+        },
+        {
+          "resource": "repo://source/path_safe.c#L42-L74",
+          "version": "repo-lines-v1:sha256:3077f5e489511393a0dfb8fa08bcf1c79d8ca8d78944caf781ed70e1ad8f41a6:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhlNThkMmNmMDE1OGRiM2RiMDI2MDU4YTY2Mjg1MTFmZWQ3MTc2NzBiZTUzYTAyYmY3ODZmNzE1ZTU5MWMwM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdiNmMwY2MzM2VlZDIxMjBlN2I4N2QyNmIyNTYzNTAxODcyYWYxM2Q1OGY0NDY0YmViZjQxMTc1NzVjOGU3YWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://source/zip.c#L15-L16",
+          "version": "repo-lines-v1:sha256:9c58276854d4916caae36ec87c6e442a6c14370eebee4199ec624d28db0d128e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTVmYjQ2ODM1NTg3Y2I1YjdkYjIwM2E5ZWZkOTkyOTkwMDNmMzJlMWFiZDYzMTY3MDYyOWZjNGRiZDUwZjM4MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTYyMDE0ZTcyYThmZDBkNWU2M2EzNDk5ZDZjYWM2NmNhYTk3MGMwZTdmM2MxNmFkZGRjOWIwOWFiMmZhY2M0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2RlZDRmNzE3ZDZmYjYxNjU4MzNhMjBkM2EyMDVlZGFlZjgyNDZjNDRhNDdkN2E4MmNiOWU2ZTQxYzQ2ZDQyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWZmYjg4N2Q1ZmI5YTM2ZTQxMDhmNTk3MTQyOGUzYmI4ZjQ0YTljZjVkNWI1ZDA5MTk4YjUxNjQwZDNjNzEzMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_be4375c3d2b14196914ad1af769c045d",
+      "statement": "The file list is committed only after extraction and the completion check succeed, so partial installs are never recorded.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L2216-L2265",
+          "version": "repo-lines-v1:sha256:daf54c51be48687b0d99ffccf50d158dd6bd9fefd9cc7caca8009886d92d48d5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2ZGU1NWZjNzQ3YzMyYTFlOTVlZTYxNjE5M2E5YmNiZDQzY2ZlZTExZTgzN2Q4ZWI3NTQwYTc2N2QwY2VlNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ4OTNmNDBlMzc4MWViODk2YzgyZDA0NmEwODA2N2ExMWUzNWNkZjJmMWRmYWYyNmZlYTkwYjhkYjY2NzY0MTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE0NzM1ZjFmNjRlYzE5ZWMzM2ZmMjVlZTNiZDI3NGIxMzM0Mjc0MTYxNWJjODUzYmNiMmY4ZTU5MmQ4Y2EwOWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJmYTExNWI5YTNlMDM2NTUyNDU3Njc2NjZjZjQwZWZkNjRkZjJkM2JlNjcwMjU5Yzk4NzNmMTUzOWJkYzBmNjYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_25d4bce3655f44e89b4dfa4f21fd0a94",
+      "statement": "Writable targets are restricted to sdmc:/, sdmc:/switch paths and an install root under sdmc:/switch or sdmc:/brewstore.",
+      "evidence": [
+        {
+          "resource": "repo://source/catalog.c#L54-L63",
+          "version": "repo-lines-v1:sha256:c52883877ba66978d2ffe5626ecd05ffe20acf5a1ac95f683147795ff7226cde:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxOWNkMTkzODcwMWUyOTNiOTZhNDQ1NzgyMWUzODMyMDQ3ZjI1ZDdjOTU4NTk0NWVjZTkzMGNiMDhiOThiMTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMDZhZTMzYTM2ZmJjNjg2YzMzMzEzNmMxMGI3YzQxZWQwYWU0MGE1ZThlYWI5MmI5M2ExM2E0MDA5OGQ1ZGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkzYzg0ZWExOGEzMWEzZTM2M2Q5MjllNWM3ZjFkNTdkYzhlMmRhOGM4NzhmYTAzYjE1ZmVmNDg3MGU5YzMyNGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkzNTY0MDE5MWQ4MDJlNTI3YjQzOTZlNDlhOGZiNGQ5MWQwZjJlZmU2ZjY3MWM4YTdhNDJiMzFhZjU5NWYwZDQifQ"
+        },
+        {
+          "resource": "repo://source/settings.c#L26-L40",
+          "version": "repo-lines-v1:sha256:4dc79e38fa190815ee34f3ce22094f385945ad254ba8c94b4b5df8e43764606c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMDZhZTMzYTM2ZmJjNjg2YzMzMzEzNmMxMGI3YzQxZWQwYWU0MGE1ZThlYWI5MmI5M2ExM2E0MDA5OGQ1ZGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM1MmQ2ZDMxMWQzYjE5NjQ3NjM4YTEyMzA4ZGU3YjZiOWQzZjhlYzU0ZDFjZmExNTA1MTUyZmIxMzg2NmU5ZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3YmQ4YWFiZDE4NGJlMTNlYmYwZmRmYzEzNWY3MjY5MGZkNmVjYWRiYWE0YzAzMzkzN2ZmYTI1NzY4NjFiNGEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d3e0190d501649e790eb7f800404720e",
+      "statement": "main.c is the single entry point owning startup order, screens, input and install flows.",
+      "evidence": [
+        {
+          "resource": "repo://source/main.c#L3393-L3452",
+          "version": "repo-lines-v1:sha256:67421862bb87a22a142b0467c86012ccadb0583d50eedb488f1a48a2c45a5bff:eyJzZWxlY3RlZExpbmVDb3VudCI6NjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyYjQyNWY0ZjJjZDNlYjBjZGQ4NTVmMWE1Nzc1ZDUwMjE3OTVhNWU5ODM4OGFjYTUxY2EyZjcyYWY0MjNhMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1YjhiNWI0ODU0NTc3YjYwODk1MDYyZWQ1N2Q3NGU2ODE0YTk5YTY0MmNmNjBlNDQyYzE0MzI4NmFjYTQ5NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE5ZTc2MzU1Y2YxMTk5NDgwYzNmOTk4MzZiMTQ4NmM4NDFkODkxZmFhZDkwNGM2MDhlMDkzMDIyZDM3NTdhZWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3MDFkMjg4NDczZmMxZjcxNDhjOWM0YjIxNTJlMzc3NzM1NjRiNzM3ZTI4NGE0ZTc2MmYyYzJkNjhhMjQ1ZDEifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-11-21T18:31:49.912Z"
+  }
+}
