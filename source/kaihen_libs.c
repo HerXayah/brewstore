@@ -289,3 +289,117 @@ int kaihen_library_needs(const char* const* modules, int module_count, const cha
     }
     return written;
 }
+
+#define NSO_HEADER_SIZE 0x100
+#define NSO_RODATA_MAX (4 * 1024 * 1024)
+
+static size_t lz4_decompress_block(const uint8_t* src, size_t src_len,
+                                   uint8_t* dst, size_t dst_cap) {
+    size_t si = 0;
+    size_t di = 0;
+    while (si < src_len) {
+        const uint8_t token = src[si++];
+        size_t lit = (size_t)(token >> 4);
+        if (lit == 15) {
+            uint8_t extra;
+            do {
+                if (si >= src_len)
+                    return 0;
+                extra = src[si++];
+                lit += extra;
+            } while (extra == 255);
+        }
+        if (lit > src_len - si || lit > dst_cap - di)
+            return 0;
+        memcpy(dst + di, src + si, lit);
+        si += lit;
+        di += lit;
+        if (si >= src_len)
+            break;
+        if (src_len - si < 2)
+            return 0;
+        const size_t offset = (size_t)src[si] | ((size_t)src[si + 1] << 8);
+        si += 2;
+        if (offset == 0 || offset > di)
+            return 0;
+        size_t match = (size_t)(token & 0x0F) + 4;
+        if ((token & 0x0F) == 15) {
+            uint8_t extra;
+            do {
+                if (si >= src_len)
+                    return 0;
+                extra = src[si++];
+                match += extra;
+            } while (extra == 255);
+        }
+        if (match > dst_cap - di)
+            return 0;
+        for (size_t k = 0; k < match; k++) {
+            dst[di] = dst[di - offset];
+            di++;
+        }
+    }
+    return di;
+}
+
+static bool bytes_contain(const uint8_t* haystack, size_t haystack_len, const char* needle) {
+    const size_t needle_len = strlen(needle);
+    if (!needle_len || haystack_len < needle_len)
+        return false;
+    for (size_t i = 0; i <= haystack_len - needle_len; i++) {
+        if (haystack[i] == (uint8_t)needle[0] &&
+            memcmp(haystack + i, needle, needle_len) == 0)
+            return true;
+    }
+    return false;
+}
+
+bool kaihen_is_okaihen(const char* hen_main_path) {
+    FILE* file = fopen(hen_main_path, "rb");
+    if (!file)
+        return false;
+    uint8_t header[NSO_HEADER_SIZE];
+    if (fread(header, 1, sizeof(header), file) != sizeof(header) ||
+        memcmp(header, "NSO0", 4) != 0) {
+        fclose(file);
+        return false;
+    }
+    const uint32_t flags = le32(header + 0x0C);
+    const uint32_t ro_file_off = le32(header + 0x20);
+    const uint32_t ro_decomp_sz = le32(header + 0x28);
+    const uint32_t ro_comp_sz = le32(header + 0x64);
+    const bool compressed = (flags & 2u) != 0;
+    const uint32_t read_sz = compressed ? ro_comp_sz : ro_decomp_sz;
+    if (ro_decomp_sz == 0 || ro_decomp_sz > NSO_RODATA_MAX ||
+        read_sz == 0 || read_sz > NSO_RODATA_MAX) {
+        fclose(file);
+        return false;
+    }
+    uint8_t* raw = malloc(read_sz);
+    if (!raw) {
+        fclose(file);
+        return false;
+    }
+    if (fseek(file, (long)ro_file_off, SEEK_SET) != 0 ||
+        fread(raw, 1, read_sz, file) != read_sz) {
+        free(raw);
+        fclose(file);
+        return false;
+    }
+    fclose(file);
+
+    bool found = false;
+    if (compressed) {
+        uint8_t* ro = malloc(ro_decomp_sz);
+        if (ro) {
+            const size_t out_len = lz4_decompress_block(raw, read_sz, ro, ro_decomp_sz);
+            if (out_len > 0)
+                found = bytes_contain(ro, out_len, "sdmc:/kaihen/contents/");
+            free(ro);
+        }
+    } else {
+        found = bytes_contain(raw, read_sz, "sdmc:/kaihen/contents/");
+    }
+    free(raw);
+    return found;
+}

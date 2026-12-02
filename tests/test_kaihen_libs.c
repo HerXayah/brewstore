@@ -177,6 +177,53 @@ int main(void) {
               !kaihen_system_file("sdmc:/kaihen/lib/libounce.so.1"),
           "invalid system.json rejected", err);
 
+    /* NSO0 okaiHEN vs stock kaiHEN detection */
+    char nso_path[512];
+    snprintf(nso_path, sizeof(nso_path), "%s/hen_main", root);
+    {
+        /* Uncompressed .rodata containing okaiHEN's LayeredFS path */
+        const char* payload = "prefix sdmc:/kaihen/contents/%016lx/ suffix";
+        const uint32_t plen = (uint32_t)strlen(payload);
+        uint8_t header[0x100];
+        memset(header, 0, sizeof(header));
+        memcpy(header, "NSO0", 4);
+        put32(header + 0x20, 0x100);
+        put32(header + 0x28, plen);
+        FILE* f = fopen(nso_path, "wb");
+        fwrite(header, 1, sizeof(header), f);
+        fwrite(payload, 1, plen, f);
+        fclose(f);
+        check(kaihen_is_okaihen(nso_path), "uncompressed okaiHEN NSO detected", NULL);
+
+        /* LZ4-compressed .rodata (literal block: token 0xF0 + extra len + payload) */
+        put32(header + 0x0C, 2u); /* rodata compressed */
+        uint8_t lz4_buf[128];
+        lz4_buf[0] = 0xF0;
+        lz4_buf[1] = (uint8_t)(plen - 15);
+        memcpy(lz4_buf + 2, payload, plen);
+        const uint32_t clen = 2 + plen;
+        put32(header + 0x64, clen);
+        f = fopen(nso_path, "wb");
+        fwrite(header, 1, sizeof(header), f);
+        fwrite(lz4_buf, 1, clen, f);
+        fclose(f);
+        check(kaihen_is_okaihen(nso_path), "LZ4-compressed okaiHEN NSO detected", NULL);
+
+        /* Stock kaiHEN NSO without okaiHEN marker */
+        const char* stock = "stock kaihen binary without layeredfs mods path";
+        const uint32_t slen = (uint32_t)strlen(stock);
+        put32(header + 0x0C, 0u);
+        put32(header + 0x28, slen);
+        put32(header + 0x64, 0u);
+        f = fopen(nso_path, "wb");
+        fwrite(header, 1, sizeof(header), f);
+        fwrite(stock, 1, slen, f);
+        fclose(f);
+        check(!kaihen_is_okaihen(nso_path), "stock kaiHEN NSO not flagged as okaiHEN", NULL);
+        remove(nso_path);
+        check(!kaihen_is_okaihen(nso_path), "missing NSO returns false", NULL);
+    }
+
     char command[600];
     snprintf(command, sizeof(command), "rm -rf '%s'", root);
     if (system(command) != 0)

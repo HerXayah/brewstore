@@ -11,6 +11,7 @@
 
 #define KAIHEN_SYSTEM_JSON "sdmc:/kaihen/system.json"
 #define KAIHEN_LIB_DIR "sdmc:/kaihen/lib"
+#define KAIHEN_HEN_MAIN "sdmc:/kaihen/bin/hen/main"
 
 /// Loads the system library list from a kaiHEN system.json, replacing any
 /// list loaded before. A missing file (older kaiHEN) leaves the list empty and
@@ -38,3 +39,7 @@ int kaihen_library_needs(const char* const* modules, int module_count, const cha
 /// Reads the display version from an NRO's NACP (its asset section), e.g.
 /// "3.6.1". Returns 0 on success, -1 when the file has no readable NACP.
 int nro_display_version(const char* nro, char* out, size_t out_size);
+
+/// True when `hen_main_path` is a readable NSO whose .rodata belongs to okaiHEN
+/// rather than stock kaiHEN.
+bool kaihen_is_okaihen(const char* hen_main_path);

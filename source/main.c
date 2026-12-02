@@ -153,8 +153,11 @@ static bool g_ignore_b;
 static int g_repo_selected;
 static int g_repo_scroll;
 static bool g_network_ready;
+static bool g_hbmenu_present;
 static bool g_hbmenu_fork;
 static char g_hbmenu_version[32];
+static bool g_hen_present;
+static bool g_hen_okaihen;
 static char g_status[256];
 static char g_manifest_error[256];
 static bool g_cache_corrupt;
@@ -312,6 +315,14 @@ static bool file_list_has_existing(const HbPackage* package) {
 }
 
 static bool is_installed(const HbPackage* package) {
+    if (strcasecmp(package->name, "kaihen") == 0)
+        return g_hen_present && !g_hen_okaihen;
+    if (strcasecmp(package->name, "okaihen") == 0)
+        return g_hen_present && g_hen_okaihen;
+    if (strcasecmp(package->name, "hbmenu") == 0)
+        return g_hbmenu_present && g_hbmenu_fork;
+    if (strcasecmp(package->name, "hbmenu-official") == 0)
+        return g_hbmenu_present && !g_hbmenu_fork;
     char path[512];
     const bool has_state =
         state_path(package, path, sizeof(path)) == 0 && access(path, F_OK) == 0;
@@ -2360,11 +2371,19 @@ static ZipFilter package_filter(const HbPackage* package,
                        .system_files = package->system};
 }
 
+static void detect_hen(void);
+static void detect_hbmenu(void);
+
 /* Installing kaiHEN's libraries brings its system.json: protect what it lists. */
 static void reload_system_libraries(const HbPackage* package) {
     char error[128];
-    if (package->system && kaihen_system_load(KAIHEN_SYSTEM_JSON, error, sizeof(error)) != 0)
-        set_status("%s", error);
+    if (package->system) {
+        if (kaihen_system_load(KAIHEN_SYSTEM_JSON, error, sizeof(error)) != 0)
+            set_status("%s", error);
+        detect_hen();
+    }
+    if (strcmp(package->marker, HBMENU_PATH) == 0)
+        detect_hbmenu();
 }
 
 /* "Used by apps": the installed packages that use a library package's files. */
@@ -2775,6 +2794,8 @@ static bool uninstall_package(const HbPackage* package, int* kept_modified_out) 
     remove(path);
     installed_record(package->name, AUTO_SUFFIX, path, sizeof(path));
     remove(path);
+    if (strcmp(package->marker, HBMENU_PATH) == 0)
+        detect_hbmenu();
     invalidate_visible();
     shortcuts_remove(SHORTCUTS_PATH, package->name);
     return true;
@@ -3495,11 +3516,18 @@ static bool load_catalog_file(const char* path, const char* base, bool fetch,
     return true;
 }
 
+static void detect_hen(void) {
+    g_hen_present = access(KAIHEN_HEN_MAIN, F_OK) == 0;
+    g_hen_okaihen = g_hen_present && kaihen_is_okaihen(KAIHEN_HEN_MAIN);
+}
+
 static void detect_hbmenu(void) {
+    g_hbmenu_present = access(HBMENU_PATH, F_OK) == 0;
     g_hbmenu_version[0] = '\0';
-    nro_display_version(HBMENU_PATH, g_hbmenu_version, sizeof(g_hbmenu_version));
-    g_hbmenu_fork = strncmp(g_hbmenu_version, HBMENU_FORK_VERSION,
-                            sizeof(HBMENU_FORK_VERSION) - 1) == 0;
+    if (g_hbmenu_present)
+        nro_display_version(HBMENU_PATH, g_hbmenu_version, sizeof(g_hbmenu_version));
+    g_hbmenu_fork = g_hbmenu_present && strncmp(g_hbmenu_version, HBMENU_FORK_VERSION,
+                                                sizeof(HBMENU_FORK_VERSION) - 1) == 0;
     if (g_hbmenu_fork)
         remove(STOCK_HBMENU_WARNED); /* warn again if the fork is replaced later */
 }
@@ -4120,6 +4148,7 @@ int main(void) {
     if (kaihen_system_load(KAIHEN_SYSTEM_JSON, error, sizeof(error)) != 0)
         snprintf(g_status, sizeof(g_status), "%s", error);
     detect_hbmenu();
+    detect_hen();
 
     hidInitializeKeyboard();
     draw_loading(&ui, "Updating catalogs...");
