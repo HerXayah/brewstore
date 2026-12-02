@@ -3100,7 +3100,8 @@ static void draw_install_prompt(Ui* ui) {
                       "loader and the shared libraries. A broken or mismatched build can stop "
                       "kaiHEN or homebrew from starting until the PC launcher copies its "
                       "kaiHEN again. Install only if you know what you are doing.",
-                      "OK", "Don't remind me", "Left/Right select   A install   B cancel");
+                      "OK", "Don't remind me",
+                      "A install   Y don't remind me   B cancel");
 }
 
 static void install_selected_or_current(HbPackage* current, PadState* pad);
@@ -4251,6 +4252,9 @@ int main(void) {
             if ((down & (HidNpadButton_Left | HidNpadButton_Right)) || key_left || key_right) {
                 g_install_prompt.second = !g_install_prompt.second;
                 draw_install_prompt(&ui);
+            } else if ((down & HidNpadButton_Y) || key_remove) {
+                g_install_prompt.second = true;
+                answer_install_prompt();
             } else if ((down & HidNpadButton_A) || key_accept) {
                 answer_install_prompt();
             } else if ((down & HidNpadButton_B) || key_exit) {
@@ -4498,7 +4502,8 @@ int main(void) {
             HbPackage* package = visible_package(g_selected);
             if (package) {
                 request_install(package, NULL, NULL);
-                changed = true;
+                if (!g_install_prompt.open)
+                    changed = true;
             }
         }
 
