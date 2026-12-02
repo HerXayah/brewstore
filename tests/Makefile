@@ -7,11 +7,12 @@ HEADERS := ../source/manifest.h ../source/json_util.h ../source/path_safe.h ../s
 
 .PHONY: test clean
 
-test: test_catalog test_kaihen_libs test_extract test_version
+test: test_catalog test_kaihen_libs test_extract test_version test_file_list
 	./test_version
 	./test_catalog
 	./test_kaihen_libs
 	./test_extract
+	./test_file_list
 
 test_catalog: test_catalog.c $(SOURCES) $(HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_catalog.c $(SOURCES)
@@ -27,5 +28,8 @@ test_extract: test_extract.c $(EXTRACT_SOURCES) ../source/archive.h ../source/zi
 test_version: test_version.c ../source/version.c ../source/version.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_version.c ../source/version.c
 
+test_file_list: test_file_list.c ../source/file_list.c ../source/file_list.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_file_list.c ../source/file_list.c
+
 clean:
-	rm -f test_catalog test_kaihen_libs test_extract test_version
+	rm -f test_catalog test_kaihen_libs test_extract test_version test_file_list

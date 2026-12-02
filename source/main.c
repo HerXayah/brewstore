@@ -21,6 +21,7 @@
 
 #include "archive.h"
 #include "catalog.h"
+#include "file_list.h"
 #include "github.h"
 #include "http.h"
 #include "kaihen_libs.h"
@@ -294,12 +295,14 @@ static bool file_list_has_existing(const HbPackage* package) {
     FILE* list = fopen(list_path, "rb");
     if (!list)
         return 0;
-    char line[1024];
+    char line[1200];
     bool found = false;
     while (fgets(line, sizeof(line), list)) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "sdmc:/", 6) == 0 && !strstr(line, "..") &&
-            access(line, F_OK) == 0) {
+        const char* path = NULL;
+        if (!file_list_parse_line(line, NULL, &path))
+            continue;
+        if (strncmp(path, "sdmc:/", 6) == 0 && !strstr(path, "..") &&
+            access(path, F_OK) == 0) {
             found = true;
             break;
         }
@@ -1895,7 +1898,7 @@ static void capture_add(ExtractCapture* capture, const char* relative) {
     const int written = snprintf(full, sizeof(full), slash ? "%s%s" : "%s/%s",
                                  capture->package->target, relative);
     if (written > 0 && (size_t)written < sizeof(full))
-        fprintf(capture->list, "%s\n", full);
+        file_list_write_entry(capture->list, full);
 }
 
 static unsigned int path_hash(const char* path) {
@@ -1946,11 +1949,12 @@ static void remove_stale_files(const char* old_path, const char* new_path) {
         char* end = strchr(line, '\n');
         if (end)
             *end = '\0';
-        if (line[0]) {
-            unsigned int slot = path_hash(line) & (unsigned int)(capacity - 1);
+        const char* path = NULL;
+        if (file_list_parse_line(line, NULL, &path) && path[0]) {
+            unsigned int slot = path_hash(path) & (unsigned int)(capacity - 1);
             while (slots[slot])
                 slot = (slot + 1) & (unsigned int)(capacity - 1);
-            slots[slot] = (int)(line - data) + 1;
+            slots[slot] = (int)(path - data) + 1;
         }
         if (!end)
             break;
@@ -1962,26 +1966,32 @@ static void remove_stale_files(const char* old_path, const char* new_path) {
         free(data);
         return;
     }
-    char line[1024];
+    char line[1200];
     while (fgets(line, sizeof(line), old_file)) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "sdmc:/", 6) != 0 || strstr(line, "..") ||
-            strcmp(line, "sdmc:/") == 0 || kaihen_system_file(line))
+        char expected_sha[65];
+        const char* entry_path = NULL;
+        if (!file_list_parse_line(line, expected_sha, &entry_path))
             continue;
-        unsigned int slot = path_hash(line) & (unsigned int)(capacity - 1);
+        if (strncmp(entry_path, "sdmc:/", 6) != 0 || strstr(entry_path, "..") ||
+            strcmp(entry_path, "sdmc:/") == 0 || kaihen_system_file(entry_path))
+            continue;
+        unsigned int slot = path_hash(entry_path) & (unsigned int)(capacity - 1);
         bool found = false;
         while (slots[slot]) {
-            if (strcmp(data + slots[slot] - 1, line) == 0) {
+            if (strcmp(data + slots[slot] - 1, entry_path) == 0) {
                 found = true;
                 break;
             }
             slot = (slot + 1) & (unsigned int)(capacity - 1);
         }
         if (!found) {
-            char path[1024];
-            snprintf(path, sizeof(path), "%s", line);
-            remove(path);
-            prune_empty_parents(path);
+            const FileListStatus status = file_list_check(entry_path, expected_sha);
+            if (status == FILE_LIST_MATCH || status == FILE_LIST_UNHASHED) {
+                char path[1024];
+                snprintf(path, sizeof(path), "%s", entry_path);
+                remove(path);
+                prune_empty_parents(path);
+            }
         }
     }
     fclose(old_file);
@@ -2029,7 +2039,7 @@ static void capture_single(const HbPackage* package, const char* path) {
     ExtractCapture capture;
     capture_begin(&capture, package);
     if (capture.list) {
-        fprintf(capture.list, "%s\n", path);
+        file_list_write_entry(capture.list, path);
         capture_finish(&capture);
     }
 }
@@ -2668,51 +2678,68 @@ static void prune_empty_parents(char* path) {
     }
 }
 
-static int remove_file_list(const HbPackage* package) {
+static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
+    if (kept_modified_out)
+        *kept_modified_out = 0;
     char list_path[512];
     snprintf(list_path, sizeof(list_path), INSTALLED_DIR "/%s.files", package->name);
     FILE* list = fopen(list_path, "rb");
     if (!list)
         return 0;
 
-    char line[1024];
+    char line[1200];
     int total = 0;
     while (fgets(line, sizeof(line), list)) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "sdmc:/", 6) == 0 && !strstr(line, "..") &&
-            strcmp(line, "sdmc:/") != 0 && !kaihen_system_file(line))
+        const char* entry_path = NULL;
+        if (!file_list_parse_line(line, NULL, &entry_path))
+            continue;
+        if (strncmp(entry_path, "sdmc:/", 6) == 0 && !strstr(entry_path, "..") &&
+            strcmp(entry_path, "sdmc:/") != 0 && !kaihen_system_file(entry_path))
             total++;
     }
     rewind(list);
     draw_uninstall_progress(g_ui, package->title, 0, total, NULL);
     int done = 0;
+    int kept_modified = 0;
     int stride = total / 50;
     if (stride < 1)
         stride = 1;
     while (fgets(line, sizeof(line), list)) {
-        line[strcspn(line, "\r\n")] = '\0';
-        if (strncmp(line, "sdmc:/", 6) != 0 || strstr(line, "..") ||
-            strcmp(line, "sdmc:/") == 0 || kaihen_system_file(line))
+        char expected_sha[65];
+        const char* entry_path = NULL;
+        if (!file_list_parse_line(line, expected_sha, &entry_path))
             continue;
-        char path[1024];
-        snprintf(path, sizeof(path), "%s", line);
-        if (remove(path) != 0 && errno != ENOENT) {
-            fclose(list);
-            return -1;
+        if (strncmp(entry_path, "sdmc:/", 6) != 0 || strstr(entry_path, "..") ||
+            strcmp(entry_path, "sdmc:/") == 0 || kaihen_system_file(entry_path))
+            continue;
+        const FileListStatus status = file_list_check(entry_path, expected_sha);
+        if (status == FILE_LIST_MODIFIED) {
+            kept_modified++;
+        } else if (status == FILE_LIST_MATCH || status == FILE_LIST_UNHASHED) {
+            char path[1024];
+            snprintf(path, sizeof(path), "%s", entry_path);
+            if (remove(path) != 0 && errno != ENOENT) {
+                fclose(list);
+                return -1;
+            }
+            prune_empty_parents(path);
         }
-        prune_empty_parents(path);
         done++;
         if (done == total || done % stride == 0)
-            draw_uninstall_progress(g_ui, package->title, done, total, line);
+            draw_uninstall_progress(g_ui, package->title, done, total, entry_path);
     }
     fclose(list);
     remove(list_path);
+    if (kept_modified_out)
+        *kept_modified_out = kept_modified;
     return 1;
 }
 
 /* Removes an installed package's files and records. On failure the reason is
  * in the status line. */
-static bool uninstall_package(const HbPackage* package) {
+static bool uninstall_package(const HbPackage* package, int* kept_modified_out) {
+    if (kept_modified_out)
+        *kept_modified_out = 0;
     char installed_version[64];
     char installed_hash[65];
     char installed_file[512];
@@ -2720,7 +2747,7 @@ static bool uninstall_package(const HbPackage* package) {
                                       installed_hash, sizeof(installed_hash),
                                       installed_file, sizeof(installed_file),
                                       NULL, NULL);
-    const int list_result = remove_file_list(package);
+    const int list_result = remove_file_list(package, kept_modified_out);
     if (list_result < 0) {
         set_status("Could not remove %s; close it and retry.", package->title);
         return false;
@@ -2768,7 +2795,7 @@ static void remove_unused_libraries(char* removed, size_t removed_size) {
             if (!library->provides_count || access(automatic, F_OK) != 0 ||
                 !is_installed(library) || library_user(library, user, sizeof(user)))
                 continue;
-            if (!uninstall_package(library))
+            if (!uninstall_package(library, NULL))
                 return;
             const size_t used = strlen(removed);
             snprintf(removed + used, removed_size - used, "%s%s", used ? ", " : "",
@@ -2791,7 +2818,8 @@ static void remove_package(const HbPackage* package) {
         draw_shop(g_ui);
         return;
     }
-    if (!uninstall_package(package)) {
+    int kept_modified = 0;
+    if (!uninstall_package(package, &kept_modified)) {
         draw_shop(g_ui);
         return;
     }
@@ -2805,8 +2833,14 @@ static void remove_package(const HbPackage* package) {
     char removed[192] = "";
     remove_unused_libraries(removed, sizeof(removed));
     clamp_selection();
-    if (removed[0])
+    if (removed[0] && kept_modified > 0)
+        set_status("Removed %s and %s (kept %d modified file%s).", package->title, removed,
+                   kept_modified, kept_modified == 1 ? "" : "s");
+    else if (removed[0])
         set_status("Removed %s and the unused %s.", package->title, removed);
+    else if (kept_modified > 0)
+        set_status("Removed %s (kept %d modified file%s).", package->title,
+                   kept_modified, kept_modified == 1 ? "" : "s");
     else
         set_status("Removed %s.", package->title);
     draw_shop(g_ui);
@@ -3904,6 +3938,29 @@ static void replace_file_prefix(const char* path, const char* old_prefix,
         remove(temporary);
 }
 
+static void migrate_file_lists(Ui* ui) {
+    DIR* dir = opendir(INSTALLED_DIR);
+    if (!dir)
+        return;
+    bool shown = false;
+    struct dirent* entry;
+    while ((entry = readdir(dir))) {
+        const size_t length = strlen(entry->d_name);
+        if (length <= 6 || strcmp(entry->d_name + length - 6, ".files") != 0)
+            continue;
+        char path[1024];
+        snprintf(path, sizeof(path), INSTALLED_DIR "/%s", entry->d_name);
+        if (!file_list_needs_migration(path))
+            continue;
+        if (!shown) {
+            draw_loading(ui, "Migrating file tracking...");
+            shown = true;
+        }
+        file_list_migrate(path);
+    }
+    closedir(dir);
+}
+
 static void rewrite_installed_paths(void) {
     DIR* dir = opendir(INSTALLED_DIR);
     if (!dir)
@@ -4035,6 +4092,7 @@ int main(void) {
     path_mkdirs(CACHE_DIR);
     path_mkdirs(ICON_DIR);
     path_mkdirs(INSTALLED_DIR);
+    migrate_file_lists(&ui);
     path_mkdirs(REPO_CACHE_DIR);
     path_mkdirs(README_DIR);
 
