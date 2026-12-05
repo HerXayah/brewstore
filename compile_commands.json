@@ -64,6 +64,38 @@
     "output": "catalog.o"
   },
   {
+    "file": "/home/miella/Documents/ns2/brewstore/source/file_list.c",
+    "arguments": [
+      "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc",
+      "-MMD",
+      "-MP",
+      "-MF",
+      "/home/miella/Documents/ns2/brewstore/build/file_list.d",
+      "-D__SWITCH__",
+      "-D__SWITCH2__",
+      "-I/opt/devkitpro/portlibs/switch2/include",
+      "-g",
+      "-Wall",
+      "-O2",
+      "-ffunction-sections",
+      "-mcpu=cortex-a78c+crypto",
+      "-mtp=soft",
+      "-fPIE",
+      "-D_GNU_SOURCE",
+      "-I/home/miella/Documents/ns2/brewstore/include",
+      "-I/opt/devkitpro/portlibs/switch/include",
+      "-I/opt/devkitpro/libounce/include",
+      "-I/home/miella/Documents/ns2/brewstore/build",
+      "-D__SWITCH__",
+      "-c",
+      "/home/miella/Documents/ns2/brewstore/source/file_list.c",
+      "-o",
+      "file_list.o"
+    ],
+    "directory": "/home/miella/Documents/ns2/brewstore/build",
+    "output": "file_list.o"
+  },
+  {
     "file": "/home/miella/Documents/ns2/brewstore/source/github.c",
     "arguments": [
       "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc",
@@ -158,6 +190,38 @@
     ],
     "directory": "/home/miella/Documents/ns2/brewstore/build",
     "output": "json_util.o"
+  },
+  {
+    "file": "/home/miella/Documents/ns2/brewstore/source/kaihen_libs.c",
+    "arguments": [
+      "/opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc",
+      "-MMD",
+      "-MP",
+      "-MF",
+      "/home/miella/Documents/ns2/brewstore/build/kaihen_libs.d",
+      "-D__SWITCH__",
+      "-D__SWITCH2__",
+      "-I/opt/devkitpro/portlibs/switch2/include",
+      "-g",
+      "-Wall",
+      "-O2",
+      "-ffunction-sections",
+      "-mcpu=cortex-a78c+crypto",
+      "-mtp=soft",
+      "-fPIE",
+      "-D_GNU_SOURCE",
+      "-I/home/miella/Documents/ns2/brewstore/include",
+      "-I/opt/devkitpro/portlibs/switch/include",
+      "-I/opt/devkitpro/libounce/include",
+      "-I/home/miella/Documents/ns2/brewstore/build",
+      "-D__SWITCH__",
+      "-c",
+      "/home/miella/Documents/ns2/brewstore/source/kaihen_libs.c",
+      "-o",
+      "kaihen_libs.o"
+    ],
+    "directory": "/home/miella/Documents/ns2/brewstore/build",
+    "output": "kaihen_libs.o"
   },
   {
     "file": "/home/miella/Documents/ns2/brewstore/source/main.c",
