@@ -23,6 +23,7 @@
 #include "catalog.h"
 #include "file_list.h"
 #include "github.h"
+#include "applog.h"
 #include "http.h"
 #include "kaihen_libs.h"
 #include "manifest.h"
@@ -189,6 +190,20 @@ static void set_status(const char* format, ...) {
     va_start(args, format);
     vsnprintf(g_status, sizeof(g_status), format, args);
     va_end(args);
+    app_log("status: %s", g_status);
+}
+
+/* One line for cache/catalog.log (while a refresh has it open) and the app log. */
+static void catalog_log(const char* format, ...) __attribute__((format(printf, 1, 2)));
+static void catalog_log(const char* format, ...) {
+    char line[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    if (g_catalog_log)
+        fprintf(g_catalog_log, "%s\n", line);
+    app_log("catalog: %s", line);
 }
 
 static int state_path(const HbPackage* package, char* out, size_t out_size) {
@@ -645,10 +660,13 @@ static const CachedIcon* cache_icon(const HbPackage* package, u32* pixels,
     return slot;
 }
 
+/* Icons are downloaded only by this thread, never by the UI thread, so a slow
+ * or stalled icon server cannot freeze the shop. */
 typedef struct {
     Thread thread;
     bool running;
     volatile bool stop;
+    volatile bool fetched; /* a new icon is on disk; the shop should redraw */
 } IconPrefetch;
 
 static IconPrefetch g_icon_prefetch;
@@ -660,24 +678,44 @@ static bool icon_prefetch_cancelled(void* user) {
 
 static void icon_prefetch_worker(void* user) {
     (void)user;
-    for (int i = 0; i < g_manifest.count && !g_icon_prefetch.stop; i++) {
+    for (int i = 0; i < g_manifest.count && !g_icon_prefetch.stop;) {
         const HbPackage* package = &g_manifest.items[i];
-        if (!package->icon[0])
-            continue;
         char path[512];
         snprintf(path, sizeof(path), ICON_DIR "/%s.img", package->name);
-        if (access(path, F_OK) == 0)
+        if (!package->icon[0] || access(path, F_OK) == 0) {
+            i++;
             continue;
-        char hash[65];
+        }
         char error[128];
-        http_download_cancel(package->icon, path, hash, error, sizeof(error),
-                             NULL, NULL, icon_prefetch_cancelled, NULL);
+        const int result = http_download_background(package->icon, path, error,
+                                                    sizeof(error),
+                                                    icon_prefetch_cancelled, NULL);
+        if (result == -2) {
+            /* A user download needs the network: let it run, then retry. */
+            svcSleepThread(250 * 1000 * 1000);
+            continue;
+        }
+        if (result == 0)
+            g_icon_prefetch.fetched = true;
+        i++;
     }
+}
+
+/* True at most twice a second after the prefetch saved a new icon. */
+static bool icon_prefetch_take_fetched(void) {
+    static u64 last;
+    const u64 now = armGetSystemTick();
+    if (!g_icon_prefetch.fetched || now - last < armGetSystemTickFreq() / 2)
+        return false;
+    g_icon_prefetch.fetched = false;
+    last = now;
+    return true;
 }
 
 static void icon_prefetch_stop(void) {
     if (!g_icon_prefetch.running)
         return;
+    app_log("icons: stopping prefetch");
     g_icon_prefetch.stop = true;
     threadWaitForExit(&g_icon_prefetch.thread);
     threadClose(&g_icon_prefetch.thread);
@@ -691,13 +729,14 @@ static void icon_prefetch_ensure(void) {
         return;
     g_icon_prefetch.stop = false;
     if (R_FAILED(threadCreate(&g_icon_prefetch.thread, icon_prefetch_worker, NULL,
-                              NULL, 0x40000, 0x2C, -2)))
+                              NULL, 0x40000, 0x2D, -2)))
         return;
     if (R_FAILED(threadStart(&g_icon_prefetch.thread))) {
         threadClose(&g_icon_prefetch.thread);
         return;
     }
     g_icon_prefetch.running = true;
+    app_log("icons: prefetch started for %d packages", g_manifest.count);
 }
 
 static const CachedIcon* icon_for(const HbPackage* package) {
@@ -710,19 +749,11 @@ static const CachedIcon* icon_for(const HbPackage* package) {
         cache_icon(package, NULL, 0, 0);
         return NULL;
     }
-    if (!g_network_ready)
-        return NULL;
 
     char path[512];
     snprintf(path, sizeof(path), ICON_DIR "/%s.img", package->name);
-    if (access(path, F_OK) != 0) {
-        char hash[65];
-        char error[128];
-        if (http_download(package->icon, path, hash, error, sizeof(error)) != 0) {
-            cache_icon(package, NULL, 0, 0);
-            return NULL;
-        }
-    }
+    if (access(path, F_OK) != 0)
+        return NULL; /* not downloaded yet; the prefetch thread fetches it */
 
     u32* pixels = NULL;
     int width = 0;
@@ -743,6 +774,7 @@ static const char* display_version(const HbPackage* package) {
 }
 
 static void draw_loading(Ui* ui, const char* message) {
+    app_log("loading: %s", message);
     if (!ui)
         return;
     ui_begin(ui);
@@ -1003,6 +1035,12 @@ static void draw_shop(Ui* ui) {
 static void draw_shop_content(Ui* ui) {
     const int visible = visible_count();
     HbPackage* selected = visible ? visible_package(g_selected) : NULL;
+    static char logged_selection[sizeof(selected->name)];
+    if (selected && strcmp(selected->name, logged_selection) != 0) {
+        snprintf(logged_selection, sizeof(logged_selection), "%s", selected->name);
+        app_log("shop: selected %s (%d of %d, page %d)", selected->name, g_selected + 1,
+                visible, g_scroll_page + 1);
+    }
     if (selected)
         readme_for(selected);
     const int page_size = view_page_size();
@@ -1378,11 +1416,21 @@ static void draw_versions(Ui* ui) {
     ui_end(ui);
 }
 
+static void log_settings(void) {
+    app_log("settings: installPath=%s proxy=%s theme=%d listView=%d dangerous=%d "
+            "animations=%d muteKaihenWarning=%d logging=%d",
+            g_settings.default_install_path, g_settings.download_proxy,
+            g_settings.button_theme, g_settings.list_view, g_settings.dangerous,
+            g_settings.animations, g_settings.mute_kaihen_warning, g_settings.logging);
+}
+
+#define SETTING_ROW_LAST 6
+
 static void draw_settings(Ui* ui) {
     if (!ui)
         return;
-    if (g_setting_row > 5)
-        g_setting_row = 5;
+    if (g_setting_row > SETTING_ROW_LAST)
+        g_setting_row = SETTING_ROW_LAST;
 
     ui_begin(ui);
     ui_clear(ui, COLOR_BACKGROUND);
@@ -1432,8 +1480,14 @@ static void draw_settings(Ui* ui) {
 
     if (g_setting_row == 5)
         ui_rect(ui, 24, 428, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
-    ui_text(ui, 40, 438, "Clear catalog cache", 17, COLOR_TEXT);
-    ui_text(ui, 40, 464, "Delete downloaded manifests and refresh", 13, COLOR_MUTED);
+    ui_text(ui, 40, 438, "Logging mode", 17, COLOR_TEXT);
+    ui_text(ui, 40, 464, g_settings.logging ? "On: logs everything to " APP_LOG_PATH : "Off",
+            15, g_settings.logging ? COLOR_ACCENT : COLOR_MUTED);
+
+    if (g_setting_row == 6)
+        ui_rect(ui, 24, 496, UI_WIDTH - 48, 62, COLOR_CARD_HOVER);
+    ui_text(ui, 40, 506, "Clear catalog cache", 17, COLOR_TEXT);
+    ui_text(ui, 40, 532, "Delete downloaded manifests and refresh", 13, COLOR_MUTED);
 
     /* Which hbmenu was found: the stock one, or brewstore's fork. */
     ui_text(ui, 24, 638, g_hbmenu_fork ? "clownce" : "official", 12, COLOR_MUTED);
@@ -1482,6 +1536,27 @@ static void toggle_animations(void) {
         set_status("Could not save settings: %s", error);
     } else {
         set_status("Animations: %s.", g_settings.animations ? "On" : "Off");
+    }
+    draw_settings(g_ui);
+}
+
+static void toggle_logging(void) {
+    const bool previous = g_settings.logging;
+    g_settings.logging = !previous;
+    char error[128] = {0};
+    if (settings_save(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0) {
+        g_settings.logging = previous;
+        set_status("Could not save settings: %s", error);
+    } else {
+        if (g_settings.logging) {
+            app_log_enable(true);
+            app_log("==== logging mode turned on ====");
+            log_settings();
+        } else {
+            app_log("==== logging mode turned off ====");
+            app_log_enable(false);
+        }
+        set_status("Logging mode: %s.", g_settings.logging ? "On" : "Off");
     }
     draw_settings(g_ui);
 }
@@ -1577,22 +1652,37 @@ static void draw_theme_bar(Ui* ui, int x, int y, int width, int height) {
     fill_button_theme(ui, current_button_theme(), x, y, width, height);
 }
 
+static bool progress_gif_active(void) {
+    return g_settings.animations && g_progress_gif_loaded &&
+           g_progress_gif.frame_count > 0;
+}
+
+/* True when the GIF's next frame is due, so progress screens redraw at the
+ * GIF's own frame rate rather than only when their progress changes. */
+static bool progress_gif_due(void) {
+    return progress_gif_active() && g_progress_gif_next_tick &&
+           svcGetSystemTick() >= g_progress_gif_next_tick;
+}
+
 static void draw_progress_gif(Ui* ui) {
-    if (!ui || !g_settings.animations || !g_progress_gif_loaded ||
-        g_progress_gif.frame_count <= 0)
+    if (!ui || !progress_gif_active())
         return;
+    const u64 frequency = armGetSystemTickFreq();
     const u64 now = svcGetSystemTick();
-    if (!g_progress_gif_next_tick)
-        g_progress_gif_next_tick = now + armGetSystemTickFreq() / 10;
-    if (now >= g_progress_gif_next_tick) {
+    if (!g_progress_gif_next_tick || now > g_progress_gif_next_tick + frequency) {
+        /* First frame, or the screen was not drawn for a while: restart the
+         * timing instead of skipping through the missed frames. */
+        g_progress_gif_next_tick = now;
+    }
+    /* Advance by elapsed time, so a late redraw does not slow the GIF down. */
+    while (now >= g_progress_gif_next_tick) {
         g_progress_gif_frame = (g_progress_gif_frame + 1) % g_progress_gif.frame_count;
         int delay = g_progress_gif.delays[g_progress_gif_frame];
         if (delay < 20)
             delay = 100;
         if (delay > 1000)
             delay = 1000;
-        g_progress_gif_next_tick =
-            now + (u64)delay * armGetSystemTickFreq() / 1000;
+        g_progress_gif_next_tick += (u64)delay * frequency / 1000;
     }
     const int width = 480;
     const int height = 270;
@@ -1751,6 +1841,8 @@ static void download_worker(void* user) {
 }
 
 static int run_download(DownloadJob* job, PadState* pad) {
+    app_log("download: start %s -> %s expected=%llu limit=%llu", job->url, job->cache,
+            job->expected_total, job->size_limit);
     progress_gif_begin();
     job->result = -1;
     job->running = true;
@@ -1787,7 +1879,7 @@ static int run_download(DownloadJob* job, PadState* pad) {
                 g_quit = true;
         }
         const u64 now = svcGetSystemTick();
-        if (!last_draw || now - last_draw >= frequency / 12) {
+        if (!last_draw || now - last_draw >= frequency / 12 || progress_gif_due()) {
             draw_download_progress(g_ui, job->title, job->received, job->total);
             last_draw = now;
         }
@@ -1796,6 +1888,9 @@ static int run_download(DownloadJob* job, PadState* pad) {
 
     threadWaitForExit(&job->thread);
     threadClose(&job->thread);
+    app_log("download: end result=%d received=%llu total=%llu cancel=%d oversize=%d "
+            "sha256=%s error=%s", job->result, job->received, job->total, job->cancel,
+            job->size_exceeded, job->hash, job->error);
     return job->result;
 }
 
@@ -1809,10 +1904,41 @@ static bool is_plain_github_repo(const char* url) {
            !strstr(url, ".txz") && !strstr(url, ".nro");
 }
 
-static void draw_install_progress(Ui* ui, const char* title, const char* step,
-                                  int percent) {
+/* What the install screen shows. Background install work updates it with
+ * install_progress_set; only the main thread draws it. */
+static struct {
+    Mutex lock;
+    char title[256];
+    char step[320];
+    int percent;
+    volatile bool changed;
+} g_install_view;
+
+static void install_progress_set(const char* title, const char* step, int percent) {
+    mutexLock(&g_install_view.lock);
+    const bool same = strcmp(g_install_view.title, title) == 0 &&
+                      strcmp(g_install_view.step, step) == 0;
+    snprintf(g_install_view.title, sizeof(g_install_view.title), "%s", title);
+    snprintf(g_install_view.step, sizeof(g_install_view.step), "%s", step);
+    g_install_view.percent = percent;
+    g_install_view.changed = true;
+    mutexUnlock(&g_install_view.lock);
+    if (!same)
+        app_log("install: %s: %s (%d%%)", title, step, percent);
+}
+
+static void install_progress_render(Ui* ui) {
     if (!ui)
         return;
+    char title[sizeof(g_install_view.title)];
+    char step[sizeof(g_install_view.step)];
+    mutexLock(&g_install_view.lock);
+    memcpy(title, g_install_view.title, sizeof(title));
+    memcpy(step, g_install_view.step, sizeof(step));
+    int percent = g_install_view.percent;
+    g_install_view.changed = false;
+    mutexUnlock(&g_install_view.lock);
+
     ui_begin(ui);
     ui_clear(ui, COLOR_BACKGROUND);
     ui_rect(ui, 0, 0, UI_WIDTH, 56, COLOR_PANEL);
@@ -1848,8 +1974,58 @@ static void draw_install_progress(Ui* ui, const char* title, const char* step,
     ui_end(ui);
 }
 
+static void draw_install_progress(Ui* ui, const char* title, const char* step,
+                                  int percent) {
+    install_progress_set(title, step, percent);
+    install_progress_render(ui);
+}
+
+/* Runs slow install work (network lookups, extraction, copying) on a worker
+ * thread while this thread keeps the install screen and its GIF animated.
+ * The work must not draw; it reports through install_progress_set. */
+typedef struct {
+    void (*work)(void* user);
+    void* user;
+    volatile bool done;
+} BlockingJob;
+
+static void blocking_worker(void* user) {
+    BlockingJob* job = user;
+    job->work(job->user);
+    job->done = true;
+}
+
+static void run_with_progress(const char* title, const char* step, int percent,
+                              void (*work)(void* user), void* user) {
+    install_progress_set(title, step, percent);
+    install_progress_render(g_ui);
+    BlockingJob job = { .work = work, .user = user };
+    Thread thread;
+    if (R_FAILED(threadCreate(&thread, blocking_worker, &job, NULL, 0x80000, 0x2C, -2))) {
+        work(user);
+        return;
+    }
+    if (R_FAILED(threadStart(&thread))) {
+        threadClose(&thread);
+        work(user);
+        return;
+    }
+    while (!job.done) {
+        /* The work cannot be interrupted; an exit request waits for it. */
+        if (!g_quit && !appletMainLoop())
+            g_quit = true;
+        if (g_install_view.changed || progress_gif_due())
+            install_progress_render(g_ui);
+        svcSleepThread(16 * 1000 * 1000);
+    }
+    threadWaitForExit(&thread);
+    threadClose(&thread);
+    install_progress_render(g_ui);
+}
+
 static void draw_uninstall_progress(Ui* ui, const char* title, int current, int total,
                                     const char* path) {
+    app_log("uninstall: %s %d/%d %s", title, current, total, path ? path : "");
     if (!ui)
         return;
     ui_begin(ui);
@@ -1877,6 +2053,7 @@ static void draw_uninstall_progress(Ui* ui, const char* title, int current, int 
     char line[64];
     snprintf(line, sizeof(line), "%d%%", percent);
     ui_text(ui, bar_x, bar_y + 32, line, 15, COLOR_MUTED);
+    draw_progress_gif(ui);
     ui_end(ui);
 }
 
@@ -2063,17 +2240,89 @@ static void extraction_progress(int current, int total, const char* name, void* 
         capture_add(capture, name);
     const char* base = strrchr(name, '/');
     base = base ? base + 1 : name;
-    int stride = total / 50;
-    if (stride < 1)
-        stride = 1;
-    if (current != total && current % stride != 0)
-        return;
     char step[320];
     snprintf(step, sizeof(step), "%d / %d  %s", current, total, base);
     int percent = total > 0 ? 45 + current * 45 / total : 45;
     if (percent > 89)
         percent = 89;
-    draw_install_progress(g_ui, title, step, percent);
+    install_progress_set(title, step, percent);
+}
+
+/* Unpacks an archive, or copies a single asset when installed_file is set, on
+ * a worker thread with the install screen animating. Returns 0 on success. */
+typedef struct {
+    const HbPackage* package;
+    const char* cache;
+    const char* asset_name;
+    const ZipFilter* filter;
+    ExtractCapture* capture;
+    const char* installed_file;
+    char* error;
+    size_t error_size;
+    int result;
+} InstallFilesJob;
+
+static void install_files_work(void* user) {
+    InstallFilesJob* job = user;
+    if (job->installed_file) {
+        job->result = path_copy_file(job->cache, job->installed_file);
+        return;
+    }
+    job->result = archive_extract(job->cache, job->asset_name, job->package->target,
+                                  job->package->strip_prefix, job->filter, job->error,
+                                  job->error_size, extraction_progress, job->capture);
+}
+
+static int extract_with_progress(const HbPackage* package, const char* cache,
+                                 const char* asset_name, const ZipFilter* filter,
+                                 ExtractCapture* capture, char* error, size_t error_size) {
+    InstallFilesJob job = { .package = package, .cache = cache, .asset_name = asset_name,
+                            .filter = filter, .capture = capture, .error = error,
+                            .error_size = error_size };
+    run_with_progress(package->title, "Extracting files", 45, install_files_work, &job);
+    return job.result;
+}
+
+static int copy_with_progress(const HbPackage* package, const char* cache,
+                              const char* installed_file) {
+    InstallFilesJob job = { .package = package, .cache = cache,
+                            .installed_file = installed_file };
+    run_with_progress(package->title, "Writing application", 45, install_files_work, &job);
+    return job.result;
+}
+
+/* Looks up the latest release asset on a worker thread. */
+typedef struct {
+    const HbPackage* package;
+    char* url;
+    size_t url_size;
+    char* asset_name;
+    size_t asset_name_size;
+    unsigned long long* asset_size;
+    char* error;
+    size_t error_size;
+    int result;
+} ReleaseLookupJob;
+
+static void release_lookup_work(void* user) {
+    ReleaseLookupJob* job = user;
+    job->result = release_latest_asset(job->package->url, job->package->asset,
+                                       CACHE_DIR "/release.json", job->url, job->url_size,
+                                       job->asset_name, job->asset_name_size,
+                                       job->asset_size, NULL, 0, job->error,
+                                       job->error_size);
+}
+
+static int release_lookup_with_progress(const HbPackage* package, char* url, size_t url_size,
+                                        char* asset_name, size_t asset_name_size,
+                                        unsigned long long* asset_size,
+                                        char* error, size_t error_size) {
+    ReleaseLookupJob job = { .package = package, .url = url, .url_size = url_size,
+                             .asset_name = asset_name, .asset_name_size = asset_name_size,
+                             .asset_size = asset_size, .error = error,
+                             .error_size = error_size };
+    run_with_progress(package->title, "Finding latest release", 0, release_lookup_work, &job);
+    return job.result;
 }
 
 static bool install_complete(const HbPackage* package) {
@@ -2491,6 +2740,8 @@ static void install_redraw(void) {
 
 static void install_package(const HbPackage* package, PadState* pad,
                             const ReleaseChoice* choice) {
+    app_log("install: start %s version=%s url=%s choice=%s", package->name,
+            package->version, package->download_url, choice ? choice->url : "(none)");
     if (!g_network_ready) {
         set_status("Network is unavailable.");
         install_redraw();
@@ -2510,11 +2761,9 @@ static void install_package(const HbPackage* package, PadState* pad,
         if (package->size_known)
             asset_size = package->size;
     } else if (package->release[0] || is_plain_github_repo(package->url)) {
-        set_status("Finding latest release for %s ...", package->title);
-        install_redraw();
-        if (release_latest_asset(package->url, package->asset, CACHE_DIR "/release.json",
-                                 url, sizeof(url), asset_name, sizeof(asset_name),
-                                 &asset_size, NULL, 0, error, sizeof(error)) != 0) {
+        if (release_lookup_with_progress(package, url, sizeof(url), asset_name,
+                                         sizeof(asset_name), &asset_size,
+                                         error, sizeof(error)) != 0) {
             set_status("Release failed: %s", error);
             install_redraw();
             return;
@@ -2594,9 +2843,6 @@ static void install_package(const HbPackage* package, PadState* pad,
         return;
     }
 
-    draw_install_progress(g_ui, package->title,
-                          asset_name[0] && !archive_is_archive(asset_name)
-                              ? "Writing application" : "Extracting files", 45);
     char installed_file[512] = "";
     const char* only[HBPKG_MAX_EXTRACT_ONLY];
     const ZipFilter filter = package_filter(package, only);
@@ -2605,9 +2851,8 @@ static void install_package(const HbPackage* package, PadState* pad,
     if (asset_name[0]) {
         if (archive_is_archive(asset_name)) {
             capture_begin(&capture, package);
-            if (archive_extract(cache, asset_name, package->target, package->strip_prefix,
-                                &filter, error, sizeof(error),
-                        extraction_progress, &capture) != 0) {
+            if (extract_with_progress(package, cache, asset_name, &filter, &capture,
+                                      error, sizeof(error)) != 0) {
                 capture_cancel(&capture);
                 set_status("Extract failed: %s", error);
                 install_redraw();
@@ -2622,7 +2867,7 @@ static void install_package(const HbPackage* package, PadState* pad,
                 install_redraw();
                 return;
             }
-            if (path_copy_file(cache, installed_file) != 0) {
+            if (copy_with_progress(package, cache, installed_file) != 0) {
                 set_status("Could not write the release asset.");
                 install_redraw();
                 return;
@@ -2631,8 +2876,8 @@ static void install_package(const HbPackage* package, PadState* pad,
         }
     } else {
         capture_begin(&capture, package);
-        if (archive_extract(cache, asset_name, package->target, package->strip_prefix, &filter, error,
-                        sizeof(error), extraction_progress, &capture) != 0) {
+        if (extract_with_progress(package, cache, asset_name, &filter, &capture,
+                                  error, sizeof(error)) != 0) {
             capture_cancel(&capture);
             set_status("Extract failed: %s", error);
             install_redraw();
@@ -2717,6 +2962,7 @@ static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
             total++;
     }
     rewind(list);
+    progress_gif_begin();
     draw_uninstall_progress(g_ui, package->title, 0, total, NULL);
     int done = 0;
     int kept_modified = 0;
@@ -2744,7 +2990,7 @@ static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
             prune_empty_parents(path);
         }
         done++;
-        if (done == total || done % stride == 0)
+        if (done == total || done % stride == 0 || progress_gif_due())
             draw_uninstall_progress(g_ui, package->title, done, total, entry_path);
     }
     fclose(list);
@@ -2757,6 +3003,7 @@ static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
 /* Removes an installed package's files and records. On failure the reason is
  * in the status line. */
 static bool uninstall_package(const HbPackage* package, int* kept_modified_out) {
+    app_log("uninstall: start %s", package->name);
     if (kept_modified_out)
         *kept_modified_out = 0;
     char installed_version[64];
@@ -2888,10 +3135,9 @@ static bool batch_prepare(PreparedPackage* prepared, HbPackage* package, int ind
         if (package->size_known)
             asset_size = package->size;
     } else if (package->release[0] || is_plain_github_repo(package->url)) {
-        if (release_latest_asset(package->url, package->asset, CACHE_DIR "/release.json",
-                                 url, sizeof(url), prepared->asset_name,
-                                 sizeof(prepared->asset_name), &asset_size,
-                                 NULL, 0, error, sizeof(error)) != 0) {
+        if (release_lookup_with_progress(package, url, sizeof(url), prepared->asset_name,
+                                         sizeof(prepared->asset_name), &asset_size,
+                                         error, sizeof(error)) != 0) {
             snprintf(prepared->error, sizeof(prepared->error), "%s", error);
             return false;
         }
@@ -2953,10 +3199,6 @@ static bool batch_install(const PreparedPackage* prepared) {
         set_status("Could not prepare %s.", package->title);
         return false;
     }
-    draw_install_progress(g_ui, package->title,
-                          prepared->asset_name[0] &&
-                                  !archive_is_archive(prepared->asset_name)
-                              ? "Writing application" : "Extracting files", 45);
     char installed_file[512] = "";
     char error[256] = {0};
     const char* only[HBPKG_MAX_EXTRACT_ONLY];
@@ -2966,9 +3208,8 @@ static bool batch_install(const PreparedPackage* prepared) {
     if (prepared->asset_name[0]) {
         if (archive_is_archive(prepared->asset_name)) {
             capture_begin(&capture, package);
-            if (archive_extract(prepared->cache, prepared->asset_name, package->target,
-                                package->strip_prefix, &filter, error, sizeof(error),
-                        extraction_progress, &capture) != 0) {
+            if (extract_with_progress(package, prepared->cache, prepared->asset_name,
+                                      &filter, &capture, error, sizeof(error)) != 0) {
                 capture_cancel(&capture);
                 set_status("Extract failed: %s", error);
                 return false;
@@ -2982,7 +3223,7 @@ static bool batch_install(const PreparedPackage* prepared) {
                 set_status("%s comes with kaiHEN; update kaiHEN instead.", prepared->asset_name);
                 return false;
             }
-            if (path_copy_file(prepared->cache, installed_file) != 0) {
+            if (copy_with_progress(package, prepared->cache, installed_file) != 0) {
                 set_status("Could not write %s.", package->title);
                 return false;
             }
@@ -2990,8 +3231,8 @@ static bool batch_install(const PreparedPackage* prepared) {
         }
     } else {
         capture_begin(&capture, package);
-        if (archive_extract(prepared->cache, prepared->asset_name, package->target,
-                        package->strip_prefix, &filter, error, sizeof(error), extraction_progress, &capture) != 0) {
+        if (extract_with_progress(package, prepared->cache, prepared->asset_name, &filter,
+                                  &capture, error, sizeof(error)) != 0) {
             capture_cancel(&capture);
             set_status("Extract failed: %s", error);
             return false;
@@ -3452,16 +3693,14 @@ static bool load_catalog_file(const char* path, const char* base, bool fetch,
     if (catalog_result == 0) {
         for (int i = 0; i < catalog_list.count; i++)
             append_package(catalog_list.items[i]);
-        if (g_catalog_log)
-            fprintf(g_catalog_log, "OK %s catalogue packages=%d skipped=%d\n",
+        catalog_log("OK %s catalogue packages=%d skipped=%d",
                     path, catalog_stats.packages, catalog_stats.skipped);
         hb_list_free(&catalog_list);
         return true;
     }
     hb_list_free(&catalog_list);
     if (catalog_result == -1) {
-        if (g_catalog_log)
-            fprintf(g_catalog_log, "FAIL %s: %s\n", path, err);
+        catalog_log("FAIL %s: %s", path, err);
         (*failures)++;
         return false;
     }
@@ -3473,22 +3712,19 @@ static bool load_catalog_file(const char* path, const char* base, bool fetch,
         return false;
     }
     if (manifest_load(path, manifest, err, err_size) != 0) {
-        if (g_catalog_log)
-            fprintf(g_catalog_log, "FAIL %s: %s\n", path, err);
+        catalog_log("FAIL %s: %s", path, err);
         (*failures)++;
         free(manifest);
         return false;
     }
-    if (g_catalog_log)
-        fprintf(g_catalog_log, "OK %s packages=%d includes=%d\n",
+    catalog_log("OK %s packages=%d includes=%d",
                 path, manifest->count, manifest->include_count);
     append_catalog(manifest);
 
     for (int i = 0; i < manifest->include_count; i++) {
         char included[640];
         if (resolve_include(base, manifest->includes[i], included, sizeof(included)) != 0) {
-            if (g_catalog_log)
-                fprintf(g_catalog_log, "FAIL resolve %s\n", manifest->includes[i]);
+            catalog_log("FAIL resolve %s", manifest->includes[i]);
             (*failures)++;
             continue;
         }
@@ -3496,8 +3732,7 @@ static bool load_catalog_file(const char* path, const char* base, bool fetch,
             char cache[640];
             repo_cache_path(included, cache, sizeof(cache));
             if (fill_cache(included, cache, fetch, err, err_size) < 0) {
-                if (g_catalog_log)
-                    fprintf(g_catalog_log, "FAIL download %s: %s\n",
+                catalog_log("FAIL download %s: %s",
                             included, err);
                 (*failures)++;
                 continue;
@@ -3624,8 +3859,7 @@ static void refresh_catalogs(bool fetch) {
         repo_cache_path(g_repos.urls[i], cache, sizeof(cache));
         const int cached = fill_cache(g_repos.urls[i], cache, fetch, error, sizeof(error));
         if (cached != 0) {
-            if (g_catalog_log)
-                fprintf(g_catalog_log, "FAIL repo %s: %s\n",
+            catalog_log("FAIL repo %s: %s",
                         g_repos.urls[i], error);
             failures++;
             if (cached < 0)
@@ -3642,9 +3876,8 @@ static void refresh_catalogs(bool fetch) {
     if (downloaded)
         stamp_catalogs();
 
+    catalog_log("TOTAL packages=%d failures=%d", g_manifest.count, failures);
     if (g_catalog_log) {
-        fprintf(g_catalog_log, "TOTAL packages=%d failures=%d\n",
-                g_manifest.count, failures);
         fclose(g_catalog_log);
         g_catalog_log = NULL;
     }
@@ -4103,6 +4336,17 @@ static void migrate_default_repository(void) {
     }
 }
 
+static const char* screen_name(void) {
+    if (g_confirm_action != CONFIRM_NONE) return "confirm";
+    if (g_context_menu) return "context-menu";
+    if (g_install_prompt.open) return "install-prompt";
+    if (g_users_screen) return "users";
+    if (g_versions_screen) return "versions";
+    if (g_settings_screen) return "settings";
+    if (g_repo_manager) return "repo-manager";
+    return "shop";
+}
+
 int main(void) {
     Ui ui;
     char error[256] = {0};
@@ -4127,6 +4371,9 @@ int main(void) {
 
     if (settings_load(SETTINGS_PATH, &g_settings, error, sizeof(error)) != 0)
         snprintf(g_status, sizeof(g_status), "settings.json: %s", error);
+    app_log_enable(g_settings.logging);
+    app_log("==== brewstore started ====");
+    log_settings();
     g_list_view = g_settings.list_view != 0;
     path_mkdirs(g_settings.default_install_path);
 
@@ -4151,6 +4398,9 @@ int main(void) {
     detect_hbmenu();
     detect_hen();
 
+    app_log("startup: network=%d repos=%d hbmenu_fork=%d hen=%d okaihen=%d status=%s",
+            g_network_ready, g_repos.count, g_hbmenu_fork, g_hen_present, g_hen_okaihen,
+            g_status);
     hidInitializeKeyboard();
     draw_loading(&ui, "Updating catalogs...");
     refresh_catalogs(g_network_ready && catalogs_stale());
@@ -4159,9 +4409,13 @@ int main(void) {
         refresh_catalogs(true);
     }
     warn_hidden_apps();
+    app_log("startup: %d packages loaded", g_manifest.count);
     draw_shop(&ui);
 
     while (!g_quit && appletMainLoop()) {
+        /* Poll input once per frame. Without this the loop spins and starves
+         * the icon prefetch thread, which shares this core. */
+        svcSleepThread(16 * 1000 * 1000);
         padUpdate(&pad);
         const u64 down = padGetButtonsDown(&pad);
         static u64 nav_held;
@@ -4180,6 +4434,9 @@ int main(void) {
             nav_next_tick = now_tick + armNsToTicks(200000000ULL);
         }
         const u64 nav = down | repeat_nav;
+        if (down)
+            app_log("input: buttons=0x%llx screen=%s", (unsigned long long)down,
+                    screen_name());
 
         HidKeyboardState keyboard;
         memset(&keyboard, 0, sizeof(keyboard));
@@ -4331,7 +4588,7 @@ int main(void) {
                 g_setting_row--;
                 changed = true;
             } else if (((down & HidNpadButton_Down) || key_down) &&
-                       g_setting_row < 5) {
+                       g_setting_row < SETTING_ROW_LAST) {
                 g_setting_row++;
                 changed = true;
             } else if (g_setting_row == 2 &&
@@ -4347,6 +4604,10 @@ int main(void) {
                         key_left || key_right)) {
                 toggle_animations();
             } else if (g_setting_row == 5 &&
+                       ((down & (HidNpadButton_Left | HidNpadButton_Right)) ||
+                        key_left || key_right)) {
+                toggle_logging();
+            } else if (g_setting_row == 6 &&
                        ((down & HidNpadButton_A) || key_accept)) {
                 clear_catalog_cache();
             } else if ((down & HidNpadButton_A) || key_accept) {
@@ -4358,8 +4619,10 @@ int main(void) {
                     cycle_button_theme(1);
                 else if (g_setting_row == 3)
                     toggle_dangerous();
-                else
+                else if (g_setting_row == 4)
                     toggle_animations();
+                else
+                    toggle_logging();
             }
             memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
             if (changed)
@@ -4508,13 +4771,15 @@ int main(void) {
         }
 
         memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
-        if (changed)
+        if (changed || icon_prefetch_take_fetched())
             draw_shop(&ui);
     }
 
+    app_log("==== brewstore exiting (quit=%d) ====", g_quit);
     icon_prefetch_stop();
     free_icons();
     http_global_exit();
+    app_log_enable(false);
     ui_exit(&ui);
     return 0;
 }

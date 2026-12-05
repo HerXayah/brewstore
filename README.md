@@ -78,6 +78,11 @@ Brewstore never uninstalls these.
   SHA-256 doesn't match the catalog, and remove libraries that installed apps
   still need.
 - **Button theme**: Palestine flag by default, Trans flag second.
+- **Logging mode**: off by default. When on, brewstore logs everything it does
+  to `sdmc:/kaihen/logs/brewstore.log`: button presses and screens, catalog
+  refreshes, every HTTPS request with connect/response timings and slow reads,
+  downloads, installs, uninstalls and status messages. The previous log is
+  kept as `brewstore.log.old` once a log passes 8 MiB.
 - Bottom left shows which hbmenu brewstore found: `clownce` (the modified
   HB-Menu) or `official`.
 

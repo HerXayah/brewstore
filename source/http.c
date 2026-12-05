@@ -2,6 +2,7 @@
 // A deliberately small HTTPS GET client. It uses the console's SSL service
 // (the same trust store as system clients) and writes one file at a time.
 #include "http.h"
+#include "applog.h"
 #include "github.h"
 
 #include <switch.h>
@@ -62,7 +63,13 @@ static bool g_ssl_ready;
 static char g_proxy_prefix[256];
 static unsigned char g_reader_buffer[HTTP_BUFFER_SIZE];
 static Mutex g_download_lock;
-static bool g_download_lock_ready;
+/* User-facing downloads waiting for g_download_lock. Background downloads
+ * give up as soon as this is non-zero so they never delay one. */
+static int g_foreground_waiting;
+
+static unsigned long long now_ms(void) {
+    return armTicksToNs(armGetSystemTick()) / 1000000ULL;
+}
 
 static void set_error(char* err, size_t err_size, const char* format, ...) {
     if (!err || !err_size)
@@ -279,10 +286,16 @@ static int tls_open(Tls* tls, const char* host, int port, char* err, size_t err_
 
 static int reader_fill(Reader* reader) {
     u32 received = 0;
+    const unsigned long long started = now_ms();
     const Result rc = sslConnectionRead(reader->connection, reader->buffer,
                                         HTTP_BUFFER_SIZE, &received);
-    if (R_FAILED(rc))
+    const unsigned long long took = now_ms() - started;
+    if (took >= 2000)
+        app_log("http: slow read %llums rc=0x%x bytes=%u", took, rc, received);
+    if (R_FAILED(rc)) {
+        app_log("http: read failed rc=0x%x after %llums", rc, took);
         return -1;
+    }
     if (received == 0) {
         reader->eof = true;
         return 0;
@@ -564,9 +577,17 @@ static int download_once(const char* url, const char* dest, char sha256_hex[65],
         set_error(err, err_size, "invalid HTTPS URL");
         return -1;
     }
+    if (cancel && cancel(cancel_user)) {
+        set_error(err, err_size, "cancelled");
+        return -1;
+    }
+    app_log("http: GET %s", request_url);
+    const unsigned long long started = now_ms();
     Tls tls;
     if (tls_open(&tls, parsed.host, parsed.port, err, err_size) != 0)
         return -1;
+    app_log("http: connected + TLS to %s:%d in %llums", parsed.host, parsed.port,
+            now_ms() - started);
     if (send_request(&tls, &parsed, err, err_size) != 0) {
         tls_close(&tls);
         return -1;
@@ -578,6 +599,9 @@ static int download_once(const char* url, const char* dest, char sha256_hex[65],
         tls_close(&tls);
         return -1;
     }
+    app_log("http: HTTP %d after %llums length=%llu chunked=%d location=%s",
+            response.status, now_ms() - started, response.content_length,
+            response.chunked, response.location);
 
     if (response.status >= 300 && response.status < 400) {
         if (response.location[0] == '\0' || depth >= HTTP_MAX_REDIRECTS) {
@@ -644,16 +668,14 @@ static int download_once(const char* url, const char* dest, char sha256_hex[65],
     u8 digest[SHA256_HASH_SIZE];
     sha256ContextGetHash(&sha, digest);
     sha_to_hex(digest, sha256_hex);
+    app_log("http: saved %s in %llums sha256=%s", dest, now_ms() - started, sha256_hex);
     tls_close(&tls);
     return 0;
 }
 
 int http_global_init(char* err, size_t err_size) {
-    if (!g_download_lock_ready) {
-        mutexInit(&g_download_lock);
-        g_download_lock_ready = true;
-    }
     if (!g_network_ready) {
+        mutexInit(&g_download_lock);
         const Result rc = socketInitializeDefault();
         if (R_FAILED(rc)) {
             set_error(err, err_size, "socketInitializeDefault failed 0x%x", rc);
@@ -705,13 +727,56 @@ int http_download_cancel(const char* url, const char* dest, char sha256_hex[65],
     }
     if (sha256_hex)
         sha256_hex[0] = '\0';
-    if (g_download_lock_ready)
-        mutexLock(&g_download_lock);
+    set_error(err, err_size, "%s", "");
+    const unsigned long long queued = now_ms();
+    __atomic_add_fetch(&g_foreground_waiting, 1, __ATOMIC_SEQ_CST);
+    mutexLock(&g_download_lock);
+    __atomic_sub_fetch(&g_foreground_waiting, 1, __ATOMIC_SEQ_CST);
+    app_log("http: download %s (waited %llums for the network)", url, now_ms() - queued);
     const int result = download_once(url, dest, sha256_hex, err, err_size, progress,
                                      progress_user, cancel, cancel_user, 0);
-    if (g_download_lock_ready)
-        mutexUnlock(&g_download_lock);
+    mutexUnlock(&g_download_lock);
+    if (result != 0)
+        app_log("http: download %s failed: %s", url, err && err_size && err[0] ? err : "cancelled");
     return result;
+}
+
+typedef struct {
+    HttpCancelCallback cancel;
+    void* user;
+    bool preempted;
+} BackgroundCancel;
+
+static bool background_cancelled(void* user) {
+    BackgroundCancel* state = user;
+    if (__atomic_load_n(&g_foreground_waiting, __ATOMIC_SEQ_CST) > 0) {
+        state->preempted = true;
+        return true;
+    }
+    return state->cancel && state->cancel(state->user);
+}
+
+int http_download_background(const char* url, const char* dest, char* err,
+                             size_t err_size, HttpCancelCallback cancel,
+                             void* cancel_user) {
+    if (!g_network_ready || !g_ssl_ready) {
+        set_error(err, err_size, "network not initialized");
+        return -1;
+    }
+    BackgroundCancel state = { .cancel = cancel, .user = cancel_user };
+    set_error(err, err_size, "cancelled");
+    char sha256_hex[65];
+    mutexLock(&g_download_lock);
+    const int result = background_cancelled(&state)
+                           ? -1
+                           : download_once(url, dest, sha256_hex, err, err_size,
+                                           NULL, NULL, background_cancelled, &state, 0);
+    mutexUnlock(&g_download_lock);
+    if (state.preempted)
+        app_log("http: background %s paused for a user download", url);
+    else if (result != 0)
+        app_log("http: background %s failed: %s", url, err && err_size && err[0] ? err : "cancelled");
+    return state.preempted ? -2 : result;
 }
 
 int http_download_progress(const char* url, const char* dest, char sha256_hex[65],

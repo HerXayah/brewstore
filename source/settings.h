@@ -32,6 +32,8 @@ typedef struct {
     bool dangerous;
     /// Do not warn before installing kaiHEN or okaiHEN onto the SD card.
     bool mute_kaihen_warning;
+    /// Logging mode: write everything brewstore does to the kaihen log folder.
+    bool logging;
 } AppSettings;
 
 /// Loads settings.json, creating the default file when absent.

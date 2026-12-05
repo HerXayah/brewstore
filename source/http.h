@@ -30,6 +30,13 @@ int http_download_cancel(const char* url, const char* dest, char sha256_hex[65],
                          HttpProgressCallback progress, void* progress_user,
                          HttpCancelCallback cancel, void* cancel_user);
 
+/// Low-priority download for prefetching. It yields to every other download:
+/// it returns -2 without finishing as soon as a user-facing download is
+/// waiting, so the caller can retry later. cancel may be NULL.
+int http_download_background(const char* url, const char* dest, char* err,
+                             size_t err_size, HttpCancelCallback cancel,
+                             void* cancel_user);
+
 /// Turns a GitHub repo URL into its codeload archive URL. Non-GitHub URLs are
 /// copied unchanged. Returns 0 on success.
 int http_github_archive_url(const char* url, const char* branch,
