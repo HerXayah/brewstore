@@ -1852,8 +1852,9 @@ static int run_download(DownloadJob* job, PadState* pad) {
     job->hash[0] = '\0';
     job->error[0] = '\0';
 
+    /* Above the UI thread (0x2C) so redraws never delay socket reads. */
     if (R_FAILED(threadCreate(&job->thread, download_worker, job, NULL,
-                              0x40000, 0x2C, -2)))
+                              0x40000, 0x2B, -2)))
         return -1;
     if (R_FAILED(threadStart(&job->thread))) {
         threadClose(&job->thread);
