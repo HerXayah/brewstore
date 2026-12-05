@@ -823,6 +823,12 @@ static void draw_card(Ui* ui, const HbPackage* package, int x, int y, bool selec
     ui_text_truncated(ui, x + 14, y + 181, display_version(package), 12, COLOR_MUTED,
                       width - 28);
 
+    if (package->size_known) {
+        char size[32];
+        snprintf(size, sizeof(size), "%.1f MB", (double)package->size / (1024.0 * 1024.0));
+        ui_text(ui, x + 14, y + 216, size, 13, COLOR_MUTED);
+    }
+
     {
         const InstalledState* state = package_state(package);
         if (state && state->installed) {
@@ -879,10 +885,17 @@ static void draw_list_row(Ui* ui, const HbPackage* package, int x, int y, int wi
     const int text_x = x + 66;
     const int text_width = width - 78;
     ui_text_truncated(ui, text_x, y + 8, package->title, 16, COLOR_TEXT, text_width - 100);
-    ui_text_truncated(ui, text_x, y + 31, package->author, 11, COLOR_MUTED, text_width - 100);
-    const int version_width = ui_text_width(ui, display_version(package), 11);
-    ui_text(ui, x + width - 12 - version_width, y + 42, display_version(package), 11,
-            COLOR_MUTED);
+    char meta[96];
+    if (package->size_known)
+        snprintf(meta, sizeof(meta), "%.1f MB   %s",
+                 (double)package->size / (1024.0 * 1024.0), display_version(package));
+    else
+        snprintf(meta, sizeof(meta), "%s", display_version(package));
+    const int meta_width = ui_text_width(ui, meta, 11);
+    const int author_room = meta_width + 16 > 100 ? meta_width + 16 : 100;
+    ui_text_truncated(ui, text_x, y + 31, package->author, 11, COLOR_MUTED,
+                      text_width - author_room);
+    ui_text(ui, x + width - 12 - meta_width, y + 42, meta, 11, COLOR_MUTED);
 
     const InstalledState* state = package_state(package);
     if (state && state->installed) {
