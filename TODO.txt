@@ -1,1 +1,0 @@
-Install Layouts e.g. when a package contains multiple foldesr e.g. app + plugin in one so we can handle that
