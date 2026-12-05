@@ -213,9 +213,8 @@ static int connect_tcp(const char* host, int port, char* err, size_t err_size) {
             last_error = errno;
             continue;
         }
-        /* Before connect, so the window scale offered in the SYN covers it. */
-        int receive_buffer = HTTP_RECEIVE_WINDOW;
-        setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer));
+        /* No SO_RCVBUF here: on the console it pins the buffer at its 64 KiB
+         * default and stops it growing. The size comes from socketInitialize. */
         if (connect(fd, address->ai_addr, address->ai_addrlen) == 0) {
             int actual = 0;
             socklen_t length = sizeof(actual);
@@ -741,6 +740,7 @@ static int download_parallel(const Url* url, const char* temporary, unsigned lon
         set_error(err, err_size, "out of memory");
         return -1;
     }
+    const unsigned long long started = now_ms();
     download->url = url;
     download->file = fopen(temporary, "wb");
     if (!download->file) {
@@ -820,6 +820,10 @@ static int download_parallel(const Url* url, const char* temporary, unsigned lon
     }
     const bool closed = fclose(download->file) == 0;
     free(download);
+    const unsigned long long network_ms = now_ms() - started;
+    if (result == 0 && network_ms)
+        app_log("http: network part done in %llums (%.2f MB/s)", network_ms,
+                (double)total / (1024.0 * 1024.0) / ((double)network_ms / 1000.0));
     if (cancelled) {
         set_error(err, err_size, "cancelled");
         remove(temporary);
@@ -829,10 +833,13 @@ static int download_parallel(const Url* url, const char* temporary, unsigned lon
         set_error(err, err_size, "cannot finish download cache");
         result = -1;
     }
+    const unsigned long long hash_started = now_ms();
     if (result == 0 && hash_file(temporary, sha256_hex) != 0) {
         set_error(err, err_size, "cannot read back download cache");
         result = -1;
     }
+    if (result == 0)
+        app_log("http: SHA-256 of the file took %llums", now_ms() - hash_started);
     if (result != 0)
         remove(temporary);
     return result;
@@ -1000,6 +1007,9 @@ int http_global_init(char* err, size_t err_size) {
         SocketInitConfig config = *socketGetDefaultInitConfig();
         if (config.tcp_rx_buf_max_size < HTTP_RECEIVE_WINDOW)
             config.tcp_rx_buf_max_size = HTTP_RECEIVE_WINDOW;
+        /* Start sockets with a large window instead of growing from 64 KiB. */
+        if (config.tcp_rx_buf_size < HTTP_RECEIVE_WINDOW / 2)
+            config.tcp_rx_buf_size = HTTP_RECEIVE_WINDOW / 2;
         /* Buffers and connect() sessions for the parallel connections. */
         if (config.sb_efficiency < HTTP_PARALLEL_CONNECTIONS + 1)
             config.sb_efficiency = HTTP_PARALLEL_CONNECTIONS + 1;
@@ -1010,6 +1020,10 @@ int http_global_init(char* err, size_t err_size) {
             app_log("http: socketInitialize with a %u byte window failed 0x%x; using defaults",
                     config.tcp_rx_buf_max_size, rc);
             rc = socketInitializeDefault();
+        } else {
+            app_log("http: sockets rx %u (max %u), %u buffers, %u bsd sessions",
+                    config.tcp_rx_buf_size, config.tcp_rx_buf_max_size,
+                    config.sb_efficiency, config.num_bsd_sessions);
         }
         if (R_FAILED(rc)) {
             set_error(err, err_size, "socketInitializeDefault failed 0x%x", rc);

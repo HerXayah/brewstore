@@ -1905,27 +1905,36 @@ static bool is_plain_github_repo(const char* url) {
            !strstr(url, ".txz") && !strstr(url, ".nro");
 }
 
-/* What the install screen shows. Background install work updates it with
- * install_progress_set; only the main thread draws it. */
+/* What the install / uninstall progress screen shows. Background work updates
+ * it with progress_view_set; only the main thread draws it. */
 static struct {
     Mutex lock;
+    bool uninstall;   /* "Uninstalling", and not part of a batch install */
     char title[256];
     char step[320];
     int percent;
     volatile bool changed;
 } g_install_view;
 
-static void install_progress_set(const char* title, const char* step, int percent) {
+static void progress_view_set(bool uninstall, const char* title, const char* step,
+                              int percent) {
     mutexLock(&g_install_view.lock);
-    const bool same = strcmp(g_install_view.title, title) == 0 &&
+    const bool same = g_install_view.uninstall == uninstall &&
+                      strcmp(g_install_view.title, title) == 0 &&
                       strcmp(g_install_view.step, step) == 0;
+    g_install_view.uninstall = uninstall;
     snprintf(g_install_view.title, sizeof(g_install_view.title), "%s", title);
     snprintf(g_install_view.step, sizeof(g_install_view.step), "%s", step);
     g_install_view.percent = percent;
     g_install_view.changed = true;
     mutexUnlock(&g_install_view.lock);
     if (!same)
-        app_log("install: %s: %s (%d%%)", title, step, percent);
+        app_log("%s: %s: %s (%d%%)", uninstall ? "uninstall" : "install", title, step,
+                percent);
+}
+
+static void install_progress_set(const char* title, const char* step, int percent) {
+    progress_view_set(false, title, step, percent);
 }
 
 static void install_progress_render(Ui* ui) {
@@ -1937,14 +1946,16 @@ static void install_progress_render(Ui* ui) {
     memcpy(title, g_install_view.title, sizeof(title));
     memcpy(step, g_install_view.step, sizeof(step));
     int percent = g_install_view.percent;
+    const bool uninstall = g_install_view.uninstall;
+    const bool batch = g_batch_active && !uninstall;
     g_install_view.changed = false;
     mutexUnlock(&g_install_view.lock);
 
     ui_begin(ui);
     ui_clear(ui, COLOR_BACKGROUND);
     ui_rect(ui, 0, 0, UI_WIDTH, 56, COLOR_PANEL);
-    ui_text(ui, 24, 14, "Installing", 24, COLOR_TEXT);
-    if (g_batch_active) {
+    ui_text(ui, 24, 14, uninstall ? "Uninstalling" : "Installing", 24, COLOR_TEXT);
+    if (batch) {
         char batch[32];
         snprintf(batch, sizeof(batch), "%d / %d", g_batch_index, g_batch_total);
         const int width = ui_text_width(ui, batch, 15);
@@ -1962,7 +1973,7 @@ static void install_progress_render(Ui* ui) {
         percent = 0;
     if (percent > 100)
         percent = 100;
-    if (g_batch_active && g_batch_total > 0)
+    if (batch && g_batch_total > 0)
         percent = (g_batch_completed * 100 + percent) / g_batch_total;
     if (percent > 100)
         percent = 100;
@@ -1996,9 +2007,7 @@ static void blocking_worker(void* user) {
     job->done = true;
 }
 
-static void run_with_progress(const char* title, const char* step, int percent,
-                              void (*work)(void* user), void* user) {
-    install_progress_set(title, step, percent);
+static void run_with_progress(void (*work)(void* user), void* user) {
     install_progress_render(g_ui);
     BlockingJob job = { .work = work, .user = user };
     Thread thread;
@@ -2024,16 +2033,8 @@ static void run_with_progress(const char* title, const char* step, int percent,
     install_progress_render(g_ui);
 }
 
-static void draw_uninstall_progress(Ui* ui, const char* title, int current, int total,
-                                    const char* path) {
-    app_log("uninstall: %s %d/%d %s", title, current, total, path ? path : "");
-    if (!ui)
-        return;
-    ui_begin(ui);
-    ui_clear(ui, COLOR_BACKGROUND);
-    ui_rect(ui, 0, 0, UI_WIDTH, 56, COLOR_PANEL);
-    ui_text(ui, 24, 14, "Uninstalling", 24, COLOR_TEXT);
-    ui_text_truncated(ui, 28, 96, title, 20, COLOR_TEXT, UI_WIDTH - 56);
+static void uninstall_progress_set(const char* title, int current, int total,
+                                   const char* path) {
     char step[320];
     const char* base = path ? strrchr(path, '/') : NULL;
     base = base ? base + 1 : path;
@@ -2041,21 +2042,12 @@ static void draw_uninstall_progress(Ui* ui, const char* title, int current, int 
         snprintf(step, sizeof(step), "%d / %d  %s", current, total, base);
     else
         snprintf(step, sizeof(step), "%d / %d", current, total);
-    ui_text_truncated(ui, 28, 132, step, 16, COLOR_MUTED, UI_WIDTH - 56);
-    const int bar_x = 28;
-    const int bar_y = 260;
-    const int bar_width = UI_WIDTH - 56;
-    const int bar_height = 18;
-    ui_rect(ui, bar_x, bar_y, bar_width, bar_height, COLOR_CARD);
     int percent = total > 0 ? current * 100 / total : 0;
-    if (percent < 0) percent = 0;
-    if (percent > 100) percent = 100;
-    draw_theme_bar(ui, bar_x, bar_y, bar_width * percent / 100, bar_height);
-    char line[64];
-    snprintf(line, sizeof(line), "%d%%", percent);
-    ui_text(ui, bar_x, bar_y + 32, line, 15, COLOR_MUTED);
-    draw_progress_gif(ui);
-    ui_end(ui);
+    if (percent < 0)
+        percent = 0;
+    if (percent > 100)
+        percent = 100;
+    progress_view_set(true, title, step, percent);
 }
 
 typedef struct {
@@ -2280,7 +2272,8 @@ static int extract_with_progress(const HbPackage* package, const char* cache,
     InstallFilesJob job = { .package = package, .cache = cache, .asset_name = asset_name,
                             .filter = filter, .capture = capture, .error = error,
                             .error_size = error_size };
-    run_with_progress(package->title, "Extracting files", 45, install_files_work, &job);
+    install_progress_set(package->title, "Extracting files", 45);
+    run_with_progress(install_files_work, &job);
     return job.result;
 }
 
@@ -2288,7 +2281,8 @@ static int copy_with_progress(const HbPackage* package, const char* cache,
                               const char* installed_file) {
     InstallFilesJob job = { .package = package, .cache = cache,
                             .installed_file = installed_file };
-    run_with_progress(package->title, "Writing application", 45, install_files_work, &job);
+    install_progress_set(package->title, "Writing application", 45);
+    run_with_progress(install_files_work, &job);
     return job.result;
 }
 
@@ -2322,7 +2316,8 @@ static int release_lookup_with_progress(const HbPackage* package, char* url, siz
                              .asset_name = asset_name, .asset_name_size = asset_name_size,
                              .asset_size = asset_size, .error = error,
                              .error_size = error_size };
-    run_with_progress(package->title, "Finding latest release", 0, release_lookup_work, &job);
+    install_progress_set(package->title, "Finding latest release", 0);
+    run_with_progress(release_lookup_work, &job);
     return job.result;
 }
 
@@ -2943,6 +2938,16 @@ static void prune_empty_parents(char* path) {
     }
 }
 
+typedef struct {
+    const HbPackage* package;
+    FILE* list;
+    int total;
+    int kept_modified;
+    int result;
+} RemoveFilesJob;
+
+static void remove_files_work(void* user);
+
 static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
     if (kept_modified_out)
         *kept_modified_out = 0;
@@ -2964,12 +2969,28 @@ static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
     }
     rewind(list);
     progress_gif_begin();
-    draw_uninstall_progress(g_ui, package->title, 0, total, NULL);
+    uninstall_progress_set(package->title, 0, total, NULL);
+    RemoveFilesJob job = { .package = package, .list = list, .total = total };
+    run_with_progress(remove_files_work, &job);
+    fclose(list);
+    if (job.result < 0)
+        return -1;
+    remove(list_path);
+    if (kept_modified_out)
+        *kept_modified_out = job.kept_modified;
+    return 1;
+}
+
+/* Checks and deletes each listed file; runs on a worker thread. */
+static void remove_files_work(void* user) {
+    RemoveFilesJob* job = user;
+    const HbPackage* package = job->package;
+    FILE* list = job->list;
+    const int total = job->total;
+    char line[1200];
     int done = 0;
     int kept_modified = 0;
-    int stride = total / 50;
-    if (stride < 1)
-        stride = 1;
+    job->result = 0;
     while (fgets(line, sizeof(line), list)) {
         char expected_sha[65];
         const char* entry_path = NULL;
@@ -2985,20 +3006,16 @@ static int remove_file_list(const HbPackage* package, int* kept_modified_out) {
             char path[1024];
             snprintf(path, sizeof(path), "%s", entry_path);
             if (remove(path) != 0 && errno != ENOENT) {
-                fclose(list);
-                return -1;
+                app_log("uninstall: cannot remove %s (errno %d)", path, errno);
+                job->result = -1;
+                return;
             }
             prune_empty_parents(path);
         }
         done++;
-        if (done == total || done % stride == 0 || progress_gif_due())
-            draw_uninstall_progress(g_ui, package->title, done, total, entry_path);
+        uninstall_progress_set(package->title, done, total, entry_path);
     }
-    fclose(list);
-    remove(list_path);
-    if (kept_modified_out)
-        *kept_modified_out = kept_modified;
-    return 1;
+    job->kept_modified = kept_modified;
 }
 
 /* Removes an installed package's files and records. On failure the reason is
