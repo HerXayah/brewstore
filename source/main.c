@@ -24,6 +24,7 @@
 #include "file_list.h"
 #include "github.h"
 #include "applog.h"
+#include "hen_reload.h"
 #include "http.h"
 #include "kaihen_libs.h"
 #include "manifest.h"
@@ -2083,16 +2084,9 @@ static void capture_begin(ExtractCapture* capture, const HbPackage* package) {
     capture->list = fopen(capture->temporary, "wb");
 }
 
-static void capture_add(ExtractCapture* capture, const char* relative) {
-    if (!capture->list || !relative[0])
-        return;
-    char full[1024];
-    const size_t length = strlen(capture->package->target);
-    const bool slash = length && capture->package->target[length - 1] == '/';
-    const int written = snprintf(full, sizeof(full), slash ? "%s%s" : "%s/%s",
-                                 capture->package->target, relative);
-    if (written > 0 && (size_t)written < sizeof(full))
-        file_list_write_entry(capture->list, full);
+static void capture_add(ExtractCapture* capture, const char* path) {
+    if (capture->list && path[0])
+        file_list_write_entry(capture->list, path);
 }
 
 static unsigned int path_hash(const char* path) {
@@ -2478,6 +2472,51 @@ static void installed_record(const char* name, const char* suffix, char* out, si
     snprintf(out, out_size, INSTALLED_DIR "/%s%s", name, suffix);
 }
 
+/* Scans a package's .files record for installed kaiHEN plugins under
+ * sdmc:/kaihen/plugins/<name>.nso and appends unique plugin names to `names`. */
+static int collect_installed_plugins(const HbPackage* package,
+                                     char names[][32], int count, int max) {
+    if (!package || !names || count >= max)
+        return count;
+    char list_path[512];
+    installed_record(package->name, ".files", list_path, sizeof(list_path));
+    FILE* file = fopen(list_path, "rb");
+    if (!file)
+        return count;
+    static const char prefix[] = "sdmc:/kaihen/plugins/";
+    const size_t prefix_len = sizeof(prefix) - 1;
+    char line[768];
+    while (count < max && fgets(line, sizeof(line), file)) {
+        char sha[65];
+        const char* path = NULL;
+        if (!file_list_parse_line(line, sha, &path) || !path)
+            continue;
+        if (strncasecmp(path, prefix, prefix_len) != 0)
+            continue;
+        const char* rel = path + prefix_len;
+        const size_t len = strlen(rel);
+        if (len <= 4 || len - 4 >= 32 || strchr(rel, '/') != NULL ||
+            strcasecmp(rel + len - 4, ".nso") != 0)
+            continue;
+        char pname[32];
+        memcpy(pname, rel, len - 4);
+        pname[len - 4] = '\0';
+        if (strcasecmp(pname, "layeredfs") == 0)
+            continue;
+        bool dup = false;
+        for (int i = 0; i < count; i++) {
+            if (strcasecmp(names[i], pname) == 0) {
+                dup = true;
+                break;
+            }
+        }
+        if (!dup)
+            snprintf(names[count++], 32, "%s", pname);
+    }
+    fclose(file);
+    return count;
+}
+
 static const HbPackage* library_provider(const char* soname) {
     for (int i = 0; i < g_manifest.count; i++) {
         const HbPackage* package = &g_manifest.items[i];
@@ -2619,14 +2658,16 @@ static void resolve_libraries(const HbPackage* package, const char* nro) {
         set_status("Installed %s with %s", package->title, added);
 }
 
-/* What an install extracts: the package's extractOnly paths, and kaiHEN's
- * own libraries only for the package that installs them. */
+/* What an install extracts and where: the package's extractOnly paths or its
+ * schema's layout, and kaiHEN's own libraries only for the package that
+ * installs them. */
 static ZipFilter package_filter(const HbPackage* package,
                                 const char* only[HBPKG_MAX_EXTRACT_ONLY]) {
     for (int i = 0; i < package->extract_only_count; i++)
         only[i] = package->extract_only[i];
     return (ZipFilter){.only = only, .only_count = package->extract_only_count,
-                       .system_files = package->system};
+                       .system_files = package->system,
+                       .map = package->files, .map_count = package->files_count};
 }
 
 static void detect_hen(void);
@@ -2934,6 +2975,35 @@ static void install_package(const HbPackage* package, PadState* pad,
     }
     reload_system_libraries(package);
     resolve_libraries(package, new_file);
+    if (package->system && !package->provides_count && !g_dependency_depth) {
+        detect_hen();
+        const bool can_reload =
+            (strcasecmp(package->name, "okaihen") == 0 ||
+             kaihen_system_hen_reload() == KAIHEN_HEN_RELOAD_VERSION) &&
+            hen_reload_available();
+        if (can_reload) {
+            char prompt[320];
+            char prefix[160];
+            snprintf(prompt, sizeof(prompt),
+                     "%s was installed.\n"
+                     "Reload kaiHEN now without restarting the console?\n"
+                     "Any running plugin process will be restarted, and brewstore "
+                     "will close to the HOME Menu when the reload finishes.",
+                     package->title);
+            snprintf(prefix, sizeof(prefix), "%s was installed.\n", package->title);
+            if (hen_reload_confirm_and_run(g_ui, g_pad, "Reload kaiHEN now?", prompt, prefix)) {
+                g_quit = true;
+                return;
+            }
+        } else {
+            set_status("Installed %s — restart the console to apply.", package->title);
+        }
+    } else if (!g_dependency_depth) {
+        char plugins[16][32];
+        const int plugin_count = collect_installed_plugins(package, plugins, 0, 16);
+        if (plugin_count > 0)
+            hen_plugin_confirm_and_reload(g_ui, g_pad, plugins, plugin_count);
+    }
     install_redraw();
 }
 
@@ -2943,7 +3013,8 @@ static void prune_empty_parents(char* path) {
         *slash = '\0';
         if (strcmp(path, "sdmc:") == 0 || strcmp(path, "sdmc:/") == 0 ||
             strcmp(path, "sdmc:/switch") == 0 || strcmp(path, "sdmc:/brewstore") == 0 ||
-            strcmp(path, "sdmc:/kaihen") == 0 || strcmp(path, KAIHEN_LIB_DIR) == 0)
+            strcmp(path, "sdmc:/kaihen") == 0 || strcmp(path, KAIHEN_LIB_DIR) == 0 ||
+            strcmp(path, "sdmc:/kaihen/plugins") == 0 || strcmp(path, "sdmc:/kaihen/modules") == 0)
             break;
         if (rmdir(path) != 0)
             break;
@@ -3455,12 +3526,24 @@ static void install_selected_or_current(HbPackage* current, PadState* pad) {
         }
     }
 
+    bool replaced_kaihen = false;
+    bool replaced_okaihen = false;
+    char batch_plugins[16][32];
+    int batch_plugin_count = 0;
     number = 0;
     for (int i = 0; i < total && !g_batch_stop; i++) {
         g_batch_index = ++number;
         g_batch_completed = number - 1;
-        if (prepared[i].ok)
-            batch_install(&prepared[i]);
+        if (prepared[i].ok && batch_install(&prepared[i])) {
+            if (replaces_kaihen(prepared[i].package)) {
+                replaced_kaihen = true;
+                if (strcasecmp(prepared[i].package->name, "okaihen") == 0)
+                    replaced_okaihen = true;
+            } else {
+                batch_plugin_count = collect_installed_plugins(
+                    prepared[i].package, batch_plugins, batch_plugin_count, 16);
+            }
+        }
         g_batch_completed = number;
     }
     if (!g_batch_stop && total) {
@@ -3476,6 +3559,26 @@ static void install_selected_or_current(HbPackage* current, PadState* pad) {
     clear_marks();
     free(prepared);
     clamp_selection();
+    if (replaced_kaihen) {
+        detect_hen();
+        if ((replaced_okaihen || kaihen_system_hen_reload() == KAIHEN_HEN_RELOAD_VERSION) &&
+            hen_reload_available()) {
+            if (hen_reload_confirm_and_run(
+                    g_ui, g_pad, "Reload kaiHEN now?",
+                    "kaiHEN was updated.\n"
+                    "Reload kaiHEN now without restarting the console?\n"
+                    "Any running plugin process will be restarted, and brewstore "
+                    "will close to the HOME Menu when the reload finishes.",
+                    "kaiHEN was updated.\n")) {
+                g_quit = true;
+                return;
+            }
+        } else {
+            set_status("kaiHEN updated — restart the console to apply.");
+        }
+    } else if (batch_plugin_count > 0) {
+        hen_plugin_confirm_and_reload(g_ui, g_pad, batch_plugins, batch_plugin_count);
+    }
     draw_shop(g_ui);
 }
 
@@ -4379,6 +4482,10 @@ static const char* screen_name(void) {
 }
 
 int main(void) {
+    /* Open RO + HEN before anything else so the session stays valid if a hot
+     * reload ends hbmenu's service manager session. */
+    hen_reload_init();
+
     Ui ui;
     char error[256] = {0};
     if (ui_init(&ui, error, sizeof(error)) != 0)
@@ -4812,5 +4919,6 @@ int main(void) {
     http_global_exit();
     app_log_enable(false);
     ui_exit(&ui);
+    hen_reload_exit();
     return 0;
 }

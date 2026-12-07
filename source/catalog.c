@@ -151,6 +151,86 @@ static int parse_extract_only(const char* json, const jsmntok_t* tokens, int cou
     return 0;
 }
 
+/* Where a schema may put files: anywhere under sdmc:/switch/, kaiHEN's plugin
+ * and module folders, and the package's own folder sdmc:/kaihen/<name>/ (not
+ * one of kaiHEN's). A folder (ending in '/') may be the plugin, module or own
+ * folder itself; a file needs a name inside it. */
+static int valid_destination(const char* to, const char* name) {
+    static const char* const reserved[] = {"bin", "lib", "config", "logs", "plugins", "modules"};
+    const size_t length = strlen(to);
+    const bool folder = length && to[length - 1] == '/';
+    if (strncmp(to, "sdmc:/", 6) != 0 || strstr(to, "..") || strchr(to, '\\'))
+        return 0;
+    char path[sizeof(((ZipMapping*)0)->to)];
+    snprintf(path, sizeof(path), "%s", to + 6);
+    if (folder)
+        path[strlen(path) - 1] = '\0';
+    if (!safe_relative(path))
+        return 0;
+    if (strncmp(path, "switch/", 7) == 0)
+        return path[7] != '\0';
+    if (strncmp(path, "kaihen/", 7) != 0)
+        return 0;
+    const char* rest = path + 7;
+    const char* slash = strchr(rest, '/');
+    const size_t first = slash ? (size_t)(slash - rest) : strlen(rest);
+    if (!slash && !folder)
+        return 0; /* a file directly in sdmc:/kaihen */
+    if ((first == 7 && strncmp(rest, "plugins", 7) == 0) ||
+        (first == 7 && strncmp(rest, "modules", 7) == 0))
+        return 1;
+    if (first != strlen(name) || strncasecmp(rest, name, first) != 0)
+        return 0;
+    for (size_t i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++)
+        if (strcasecmp(name, reserved[i]) == 0)
+            return 0;
+    return 1;
+}
+
+static int parse_files(const char* json, const jsmntok_t* tokens, int count, int object,
+                       HbPackage* pkg) {
+    if (!json_object_has(json, tokens, count, object, "files"))
+        return 0;
+    const int array = json_array_get(json, tokens, count, object, "files");
+    if (array < 0 || !tokens[array].size || tokens[array].size > HBPKG_MAX_FILES)
+        return -1;
+    int item = array + 1;
+    for (int i = 0; i < tokens[array].size; i++) {
+        if (item >= count || tokens[item].type != JSMN_OBJECT)
+            return -1;
+        ZipMapping* rule = &pkg->files[i];
+        if (get_strict(json, tokens, count, item, "from", rule->from, sizeof(rule->from)) != 0 ||
+            get_strict(json, tokens, count, item, "to", rule->to, sizeof(rule->to)) != 0)
+            return -1;
+        const size_t from_length = strlen(rule->from);
+        const size_t to_length = strlen(rule->to);
+        if (!from_length || !to_length ||
+            (rule->from[from_length - 1] == '/') != (rule->to[to_length - 1] == '/'))
+            return -1;
+        char trimmed[sizeof(rule->from)];
+        memcpy(trimmed, rule->from, sizeof(trimmed));
+        if (trimmed[from_length - 1] == '/')
+            trimmed[from_length - 1] = '\0';
+        if (!safe_relative(trimmed) || !valid_destination(rule->to, pkg->name))
+            return -1;
+        pkg->files_count++;
+        item = json_token_skip(tokens, item, count);
+    }
+    return 0;
+}
+
+/* True when path is one of the files a schema installs. */
+static int schema_installs(const HbPackage* pkg, const char* path) {
+    for (int i = 0; i < pkg->files_count; i++) {
+        const char* to = pkg->files[i].to;
+        const size_t length = strlen(to);
+        if (to[length - 1] == '/' ? strncmp(path, to, length) == 0 && path[length]
+                                  : strcmp(path, to) == 0)
+            return 1;
+    }
+    return 0;
+}
+
 static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int object,
                        HbPackage* pkg, char* err, size_t err_size) {
     memset(pkg, 0, sizeof(*pkg));
@@ -248,9 +328,23 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
         return fail(err, err_size, "invalid provides");
     if (parse_extract_only(json, tokens, count, object, pkg) != 0)
         return fail(err, err_size, "invalid extractOnly");
+    if (parse_files(json, tokens, count, object, pkg) != 0)
+        return fail(err, err_size, "invalid files");
     bool system = false;
     if (json_object_get_bool(json, tokens, count, object, "system", &system) == 0)
         pkg->system = system;
+    /* A schema package names every destination itself, so the catalogue
+     * gives it no target (brewstore before schemas then unpacks it into the
+     * app's own folder and stops, as the marker is missing). Its marker is
+     * one of its files, so brewstore can tell it is installed. */
+    if (pkg->files_count) {
+        if (pkg->target_explicit || pkg->system || pkg->provides_count ||
+            pkg->extract_only_count || !schema_installs(pkg, pkg->marker))
+            return fail(err, err_size, "a package with files needs a marker it installs, "
+                                       "and no target, system, provides or extractOnly");
+        strcpy(pkg->target, "sdmc:/");
+        pkg->target_explicit = true;
+    }
     /* Library packages install their libraries and nothing else. System
      * packages install parts of kaiHEN from its releases, so they must name
      * exactly what they extract; only they may write into sdmc:/kaihen. */

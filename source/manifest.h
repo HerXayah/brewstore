@@ -6,6 +6,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "zip.h"
+
 #define HBPKG_LEGACY_MAX_PACKAGES 1024
 #define HBPKG_MAX_INCLUDES 1024
 #define HB_PACKAGES_SANITY_MAX 20000
@@ -14,6 +16,7 @@
 #define HBPKG_SYSTEM_TARGET "sdmc:/kaihen"
 #define HBPKG_SYSTEM_BIN_TARGET "sdmc:/kaihen/bin"
 #define HBPKG_MAX_EXTRACT_ONLY 8
+#define HBPKG_MAX_FILES 8
 
 typedef struct {
     char name[64];
@@ -46,6 +49,11 @@ typedef struct {
     /// archive is skipped. A path ending in '/' takes that folder.
     char extract_only[HBPKG_MAX_EXTRACT_ONLY][128];
     int extract_only_count;
+    /// Install layout from the package's schema: each archive path (after
+    /// stripPrefix) goes to its own sdmc:/ destination, and everything else in
+    /// the archive is skipped. A package with any has target sdmc:/.
+    ZipMapping files[HBPKG_MAX_FILES];
+    int files_count;
     /// Part of kaiHEN itself (its libraries, or RO/HEN from a kaiHEN or okaiHEN
     /// release): may write the files system.json lists, must name what it
     /// extracts (extractOnly), and cannot be removed.

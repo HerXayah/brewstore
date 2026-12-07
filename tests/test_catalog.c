@@ -29,7 +29,7 @@ static int load_manifest(const char* name, HbManifest* manifest, char* err, size
 
 int main(void) {
     char err[256];
-    HbManifest manifest;
+    static HbManifest manifest;
 
     memset(err, 0, sizeof(err));
     if (load_manifest("legacy-packages.json", &manifest, err, sizeof(err)) == 0) {
@@ -181,6 +181,17 @@ int main(void) {
               catalog_list.items[0].extract_only_count == 4 &&
               strcmp(catalog_list.items[1].target, "sdmc:/kaihen/bin") == 0,
           "kaiHEN packages parsed", NULL);
+    hb_list_free(&catalog_list);
+
+    memset(err, 0, sizeof(err));
+    check(catalog_load(FIXTURE_DIR "/files-catalog.json", &catalog_list,
+                       &catalog_stats, err, sizeof(err)) == 0 &&
+              catalog_list.count == 1 && catalog_stats.skipped == 10,
+          "schema package kept, unsafe layouts skipped", err);
+    check(catalog_list.count == 1 && catalog_list.items[0].files_count == 4 &&
+              strcmp(catalog_list.items[0].files[1].from, "libinject/") == 0 &&
+              strcmp(catalog_list.items[0].files[1].to, "sdmc:/kaihen/libinject/") == 0,
+          "schema files parsed", NULL);
     hb_list_free(&catalog_list);
 
     if (failures)

@@ -27,6 +27,14 @@ static int exists(const char* root, const char* relative) {
     return access(path, F_OK) == 0;
 }
 
+/* Counts written files; each reported path must be a full destination. */
+static void count_written(int current, int total, const char* path, void* user) {
+    (void)current;
+    (void)total;
+    if (path[0] == '/')
+        (*(int*)user)++;
+}
+
 int main(void) {
     const char* only[] = {"lib/", "system.json"};
     const ZipFilter kaihen = {.only = only, .only_count = 2, .system_files = true};
@@ -66,6 +74,34 @@ int main(void) {
     check(!exists(target, "bin") && !exists(target, "libextra") &&
               !exists(root, "hbmenu.nro") && !exists(root, "bootstrap.bin"),
           "everything else tossed", NULL);
+
+    /* A schema layout: each archive path goes to its own destination. */
+    ZipMapping layout[3];
+    snprintf(layout[0].from, sizeof(layout[0].from), "programs/libinject-manager.nro");
+    snprintf(layout[0].to, sizeof(layout[0].to), "%s/sd/switch/libinject-manager/libinject-manager.nro", root);
+    snprintf(layout[1].from, sizeof(layout[1].from), "libinject/");
+    snprintf(layout[1].to, sizeof(layout[1].to), "%s/sd/kaihen/libinject/", root);
+    snprintf(layout[2].from, sizeof(layout[2].from), "plugins/");
+    snprintf(layout[2].to, sizeof(layout[2].to), "%s/sd/kaihen/plugins/", root);
+    const ZipFilter mapped = {.map = layout, .map_count = 3};
+    char full[1024];
+    check(zip_destination(&mapped, "unused", "plugins", full, sizeof(full)) == 1 &&
+              strstr(full, "/sd/kaihen/plugins") && full[strlen(full) - 1] != '/' &&
+              zip_destination(&mapped, "unused", "modules/x.nso", full, sizeof(full)) == 0 &&
+              zip_destination(&mapped, "unused", "programs/other.nro", full, sizeof(full)) == 0,
+          "mapping rules pick destinations", full);
+    int written = 0;
+    memset(err, 0, sizeof(err));
+    check(archive_extract(FIXTURE_DIR "/libinject.zip", "libinject.zip", "sdmc:/", "", &mapped,
+                          err, sizeof(err), count_written, &written) == 0,
+          "schema package extracts", err);
+    check(exists(root, "sd/switch/libinject-manager/libinject-manager.nro") &&
+              exists(root, "sd/kaihen/libinject/subsdk9") &&
+              exists(root, "sd/kaihen/plugins/libinject-plugin.nso") && written == 3,
+          "mapped files land at their destinations", NULL);
+    check(!exists(root, "sd/switch/libinject-manager/other.nro") && !exists(root, "sd/kaihen/modules") &&
+              !exists(root, "sd/README.md") && !exists(root, "README.md"),
+          "unmapped entries skipped", NULL);
 
     char command[600];
     snprintf(command, sizeof(command), "rm -rf '%s'", root);

@@ -12,6 +12,8 @@
 #define KAIHEN_SYSTEM_JSON "sdmc:/kaihen/system.json"
 #define KAIHEN_LIB_DIR "sdmc:/kaihen/lib"
 #define KAIHEN_HEN_MAIN "sdmc:/kaihen/bin/hen/main"
+/// The version of the handover between two HENs (common/hen_reload.h).
+#define KAIHEN_HEN_RELOAD_VERSION 1
 
 /// Loads the system library list from a kaiHEN system.json, replacing any
 /// list loaded before. A missing file (older kaiHEN) leaves the list empty and
@@ -20,6 +22,12 @@ int kaihen_system_load(const char* path, char* err, size_t err_size);
 
 /// True when an sdmc:/ path is one of kaiHEN's system libraries.
 bool kaihen_system_file(const char* path);
+
+/// Returns the "hen_reload" version from system.json, or 0 if absent.
+int kaihen_system_hen_reload(void);
+
+/// Returns the "version" string from system.json, or "unknown" if absent.
+const char* kaihen_system_version(void);
 
 /// Reads the DT_NEEDED names of an NRO. Returns the number of names written
 /// (at most max; 0 for a statically linked NRO), or -1 when the file is not a

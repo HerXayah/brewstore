@@ -191,6 +191,42 @@ bool zip_filter_allows(const ZipFilter* filter, const char* relative, const char
     return false;
 }
 
+int zip_destination(const ZipFilter* filter, const char* target, const char* relative,
+                    char* full, size_t full_size) {
+    int written;
+    if (filter && filter->map_count) {
+        const ZipMapping* rule = NULL;
+        const char* rest = "";
+        for (int i = 0; i < filter->map_count && !rule; i++) {
+            const char* from = filter->map[i].from;
+            const size_t length = strlen(from);
+            if (!length)
+                continue;
+            if (from[length - 1] != '/') {
+                if (strcmp(relative, from) == 0)
+                    rule = &filter->map[i];
+            } else if (strncmp(relative, from, length) == 0) {
+                rule = &filter->map[i];
+                rest = relative + length;
+            } else if (strlen(relative) == length - 1 && strncmp(relative, from, length - 1) == 0) {
+                rule = &filter->map[i]; /* the folder entry itself */
+            }
+        }
+        if (!rule)
+            return 0;
+        const size_t to_length = strlen(rule->to);
+        if (!rest[0] && to_length > 1 && rule->to[to_length - 1] == '/')
+            written = snprintf(full, full_size, "%.*s", (int)(to_length - 1), rule->to);
+        else
+            written = snprintf(full, full_size, "%s%s", rule->to, rest);
+    } else {
+        const size_t target_length = strlen(target);
+        const bool target_slash = target_length && target[target_length - 1] == '/';
+        written = snprintf(full, full_size, target_slash ? "%s%s" : "%s/%s", target, relative);
+    }
+    return written > 0 && (size_t)written < full_size ? 1 : -1;
+}
+
 int zip_extract(const char* archive_path, const char* target, const char* strip_prefix,
                 const ZipFilter* filter,
                 char* err, size_t err_size, ZipProgress progress, void* user) {
@@ -293,17 +329,15 @@ int zip_extract(const char* archive_path, const char* target, const char* strip_
                 return -1;
             }
             char full[1024];
-            const size_t target_length = strlen(target);
-            const bool target_slash = target_length && target[target_length - 1] == '/';
-            const int written = snprintf(full, sizeof(full), target_slash ? "%s%s" : "%s/%s",
-                                         target, relative_trimmed);
-            if (written <= 0 || (size_t)written >= sizeof(full)) {
+            const int mapped = zip_destination(filter, target, relative_trimmed, full,
+                                               sizeof(full));
+            if (mapped < 0) {
                 unzClose(archive);
                 set_error(err, err_size, "archive path is too long");
                 return -1;
             }
 
-            if (!zip_filter_allows(filter, relative_trimmed, full)) {
+            if (!mapped || !zip_filter_allows(filter, relative_trimmed, full)) {
                 /* Not part of this package. */
             } else if (directory) {
                 if (path_mkdirs(full) != 0) {
@@ -370,7 +404,7 @@ int zip_extract(const char* archive_path, const char* target, const char* strip_
                     total += info.uncompressed_size;
                     extract_done++;
                     if (progress)
-                        progress(extract_done, extract_total, relative_trimmed, user);
+                        progress(extract_done, extract_total, full, user);
                 }
             }
         }

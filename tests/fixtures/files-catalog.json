@@ -1,0 +1,252 @@
+{
+ "schema_version": 1,
+ "count": 11,
+ "packages": [
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "libinject",
+   "files": [
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    },
+    {
+     "from": "libinject/",
+     "to": "sdmc:/kaihen/libinject/"
+    },
+    {
+     "from": "plugins/",
+     "to": "sdmc:/kaihen/plugins/"
+    },
+    {
+     "from": "modules/",
+     "to": "sdmc:/kaihen/modules/"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro",
+   "appid": "5d524daa9ecd013e"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "into-bin",
+   "files": [
+    {
+     "from": "bin/",
+     "to": "sdmc:/kaihen/bin/"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "bin",
+   "files": [
+    {
+     "from": "x/",
+     "to": "sdmc:/kaihen/bin/"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "other-folder",
+   "files": [
+    {
+     "from": "libinject/",
+     "to": "sdmc:/kaihen/libinject/"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "kaihen-root-file",
+   "files": [
+    {
+     "from": "a.json",
+     "to": "sdmc:/kaihen/system.json"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "sd-root",
+   "files": [
+    {
+     "from": "hbmenu.nro",
+     "to": "sdmc:/hbmenu.nro"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "escape",
+   "files": [
+    {
+     "from": "a/",
+     "to": "sdmc:/switch/../kaihen/bin/"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "folder-to-file",
+   "files": [
+    {
+     "from": "a/",
+     "to": "sdmc:/switch/a"
+    },
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "target": "sdmc:/switch/libinject",
+   "name": "wrong-target",
+   "files": [
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    },
+    {
+     "from": "libinject/",
+     "to": "sdmc:/kaihen/libinject/"
+    },
+    {
+     "from": "plugins/",
+     "to": "sdmc:/kaihen/plugins/"
+    },
+    {
+     "from": "modules/",
+     "to": "sdmc:/kaihen/modules/"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "marker-elsewhere",
+   "files": [
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    },
+    {
+     "from": "libinject/",
+     "to": "sdmc:/kaihen/libinject/"
+    },
+    {
+     "from": "plugins/",
+     "to": "sdmc:/kaihen/plugins/"
+    },
+    {
+     "from": "modules/",
+     "to": "sdmc:/kaihen/modules/"
+    }
+   ],
+   "marker": "sdmc:/switch/other.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "with-extract-only",
+   "files": [
+    {
+     "from": "programs/libinject-manager.nro",
+     "to": "sdmc:/switch/libinject-manager/libinject-manager.nro"
+    },
+    {
+     "from": "libinject/",
+     "to": "sdmc:/kaihen/libinject/"
+    },
+    {
+     "from": "plugins/",
+     "to": "sdmc:/kaihen/plugins/"
+    },
+    {
+     "from": "modules/",
+     "to": "sdmc:/kaihen/modules/"
+    }
+   ],
+   "marker": "sdmc:/switch/libinject-manager/libinject-manager.nro",
+   "extractOnly": [
+    "plugins/"
+   ]
+  }
+ ]
+}

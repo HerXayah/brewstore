@@ -28,6 +28,8 @@
 
 static char g_system_files[SYSTEM_FILES_MAX][SYSTEM_PATH_MAX];
 static int g_system_count;
+static int g_system_hen_reload;
+static char g_system_version[64] = "unknown";
 
 static int fail(char* err, size_t err_size, const char* message) {
     if (err && err_size)
@@ -59,6 +61,8 @@ static char* read_text_file(const char* path, size_t max, bool* missing) {
 
 int kaihen_system_load(const char* path, char* err, size_t err_size) {
     g_system_count = 0;
+    g_system_hen_reload = 0;
+    snprintf(g_system_version, sizeof(g_system_version), "unknown");
     bool missing;
     char* text = read_text_file(path, SYSTEM_JSON_MAX, &missing);
     if (!text)
@@ -79,6 +83,16 @@ int kaihen_system_load(const char* path, char* err, size_t err_size) {
         free(text);
         return fail(err, err_size, "invalid kaiHEN system.json");
     }
+
+    char reload_str[16];
+    if (json_object_get(text, tokens, count, 0, "hen_reload",
+                        reload_str, sizeof(reload_str)) == 0)
+        g_system_hen_reload = atoi(reload_str);
+    char version_str[64];
+    if (json_object_get(text, tokens, count, 0, "version",
+                        version_str, sizeof(version_str)) == 0 &&
+        version_str[0])
+        snprintf(g_system_version, sizeof(g_system_version), "%s", version_str);
 
     const int components = json_array_get(text, tokens, count, 0, "components");
     int position = components >= 0 ? components + 1 : count;
@@ -113,6 +127,14 @@ bool kaihen_system_file(const char* path) {
             return true;
     }
     return false;
+}
+
+int kaihen_system_hen_reload(void) {
+    return g_system_hen_reload;
+}
+
+const char* kaihen_system_version(void) {
+    return g_system_version;
 }
 
 static uint32_t le32(const unsigned char* p) {

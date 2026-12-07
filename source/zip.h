@@ -13,9 +13,17 @@ int path_remove_tree(const char* path);
 /// Copies a regular file. The destination is replaced.
 int path_copy_file(const char* source, const char* destination);
 
-/// Reports extraction progress: files written so far, total files, current
-/// relative path.
-typedef void (*ZipProgress)(int current, int total, const char* name, void* user);
+/// Reports extraction progress: files written so far, total files, and the
+/// full destination path of the file just written.
+typedef void (*ZipProgress)(int current, int total, const char* path, void* user);
+
+/// One install layout rule: the archive path `from` (after stripping; one
+/// ending in '/' is a folder) is written to the absolute path `to` (a folder
+/// when it ends in '/').
+typedef struct {
+    char from[128];
+    char to[256];
+} ZipMapping;
 
 /// Which archive entries an extraction writes.
 typedef struct {
@@ -27,11 +35,21 @@ typedef struct {
     /// Whether kaiHEN's own shared libraries (system.json) may be written:
     /// only by the package that installs them from kaiHEN's release.
     bool system_files;
+    /// With any, entries go where these rules say instead of under the
+    /// target, and entries no rule names are skipped.
+    const ZipMapping* map;
+    int map_count;
 } ZipFilter;
 
 /// True when an entry, by its relative path and its full destination path,
 /// passes the filter. A NULL filter passes everything but kaiHEN's libraries.
 bool zip_filter_allows(const ZipFilter* filter, const char* relative, const char* full);
+
+/// Where an entry (its relative path, without a trailing '/') is written:
+/// target/relative, or the destination its mapping rule gives. Returns 1 with
+/// the path in full, 0 when no mapping rule names the entry, -1 when too long.
+int zip_destination(const ZipFilter* filter, const char* target, const char* relative,
+                    char* full, size_t full_size);
 
 /// Extracts archive into target. When strip_prefix is empty, one common
 /// top-level archive directory is removed automatically. Entries that escape

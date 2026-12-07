@@ -387,20 +387,17 @@ static int extract_entry(void* context, const char* name, char type,
         return -1;
     }
 
-    char full[1024];
-    const size_t target_length = strlen(extract->target);
-    const bool target_slash = target_length && extract->target[target_length - 1] == '/';
-    const int written = snprintf(full, sizeof(full), target_slash ? "%s%s" : "%s/%s",
-                                 extract->target, relative);
-    if (written <= 0 || (size_t)written >= sizeof(full)) {
-        set_error(extract->error, sizeof(extract->error), "archive path is too long");
-        return -1;
-    }
-
     char trimmed[ARCHIVE_NAME_MAX];
     snprintf(trimmed, sizeof(trimmed), "%s", relative);
     trim_directory_slash(trimmed);
-    if (!zip_filter_allows(extract->filter, trimmed, full))
+    char full[1024];
+    const int mapped = zip_destination(extract->filter, extract->target, trimmed, full,
+                                       sizeof(full));
+    if (mapped < 0) {
+        set_error(extract->error, sizeof(extract->error), "archive path is too long");
+        return -1;
+    }
+    if (!mapped || !zip_filter_allows(extract->filter, trimmed, full))
         return 0; /* not part of this package */
     if (type == '5' || (relative[0] && relative[strlen(relative) - 1] == '/')) {
         if (path_mkdirs(full) != 0) {
@@ -457,7 +454,7 @@ static int extract_entry(void* context, const char* name, char type,
     extract->bytes += size;
     extract->done++;
     if (extract->progress)
-        extract->progress(extract->done, extract->total, relative, extract->user);
+        extract->progress(extract->done, extract->total, full, extract->user);
     return 1;
 }
 

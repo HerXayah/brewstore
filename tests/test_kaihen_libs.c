@@ -164,6 +164,9 @@ int main(void) {
                "{\"path\":\"kaihen/lib/libvulkan.so.1\",\"sha256\":\"00\",\"size\":1},"
                "{\"path\":\"../escape\",\"sha256\":\"00\",\"size\":1}]}]}\n");
     check(kaihen_system_load(other, err, sizeof(err)) == 0, "system.json loads", err);
+    check(kaihen_system_hen_reload() == 0 &&
+              strcmp(kaihen_system_version(), "20261130") == 0,
+          "system.json without hen_reload reports 0 and version", kaihen_system_version());
     check(kaihen_system_file("sdmc:/kaihen/lib/libounce.so.1") &&
               kaihen_system_file("sdmc:/kaihen/lib/libstdc++.so.6") &&
               kaihen_system_file("sdmc:/kaihen/lib/LIBVULKAN.so.1"),
@@ -171,6 +174,12 @@ int main(void) {
     check(!kaihen_system_file("sdmc:/kaihen/lib/libgame.so.2") &&
               !kaihen_system_file("sdmc:/../escape"),
           "other paths not protected", NULL);
+
+    write_text(other, "{\"version\":\"20261207\",\"hen_reload\":1,\"components\":[]}\n");
+    check(kaihen_system_load(other, err, sizeof(err)) == 0 &&
+              kaihen_system_hen_reload() == KAIHEN_HEN_RELOAD_VERSION &&
+              strcmp(kaihen_system_version(), "20261207") == 0,
+          "system.json hen_reload=1 and version parsed", kaihen_system_version());
 
     write_text(other, "{\"components\": [");
     check(kaihen_system_load(other, err, sizeof(err)) == -1 &&
