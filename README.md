@@ -126,6 +126,11 @@ include index remains supported for third-party repositories:
 Each source package still lives under `packages/<name>/manifest.json` in
 [brewstore-repo](https://github.com/HerXayah/brewstore-repo).
 
+## Credits
+
+- Native kaiHEN hot-reload flow and protocol integration: based on [ouncebrew/kaihen-updater](https://github.com/ouncebrew/kaihen-updater) and [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen) ([PR #65](https://github.com/ouncebrew/kaihen/pull/65)).
+- Live plugin load/reload API: [Malev0](https://github.com/Malev0) and [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen) ([PR #63](https://github.com/ouncebrew/kaihen/pull/63)).
+
 ## License
 
 GNU General Public License v3.0. See [LICENSE](LICENSE).
