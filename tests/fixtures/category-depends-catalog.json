@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "count": 6,
+  "packages": [
+    {
+      "name": "game-with-dep",
+      "appid": "1111111111111111",
+      "category": "game",
+      "url": "https://github.com/example/game",
+      "release_tag": "v1.0.0",
+      "asset": "game.nro",
+      "download_url": "https://github.com/example/game/releases/download/v1.0.0/game.nro",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "depends": ["2222222222222222"]
+    },
+    {
+      "name": "uti-tool",
+      "appid": "2222222222222222",
+      "category": "UTI",
+      "url": "https://github.com/example/uti",
+      "release_tag": "v1.0.0",
+      "asset": "uti.nro",
+      "download_url": "https://github.com/example/uti/releases/download/v1.0.0/uti.nro",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "name": "lib-inferred-sys",
+      "appid": "3333333333333333",
+      "url": "https://github.com/example/lib",
+      "release_tag": "v1.0.0",
+      "asset": "libfoo.so.1",
+      "download_url": "https://github.com/example/lib/releases/download/v1.0.0/libfoo.so.1",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "target": "sdmc:/kaihen/lib",
+      "provides": ["libfoo.so.1"]
+    },
+    {
+      "name": "bad-self-dep",
+      "appid": "4444444444444444",
+      "url": "https://github.com/example/self",
+      "release_tag": "v1.0.0",
+      "asset": "self.nro",
+      "download_url": "https://github.com/example/self/releases/download/v1.0.0/self.nro",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "depends": ["4444444444444444"]
+    },
+    {
+      "name": "bad-dup-dep",
+      "appid": "5555555555555555",
+      "url": "https://github.com/example/dup",
+      "release_tag": "v1.0.0",
+      "asset": "dup.nro",
+      "download_url": "https://github.com/example/dup/releases/download/v1.0.0/dup.nro",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "depends": ["2222222222222222", "2222222222222222"]
+    },
+    {
+      "name": "bad-appid",
+      "appid": "not-an-appid",
+      "url": "https://github.com/example/bad",
+      "release_tag": "v1.0.0",
+      "asset": "bad.nro",
+      "download_url": "https://github.com/example/bad/releases/download/v1.0.0/bad.nro",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ]
+}

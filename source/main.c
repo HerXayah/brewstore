@@ -107,6 +107,7 @@ static RepoList g_repos;
 static int g_selected;
 enum { FILTER_ALL = 0, FILTER_UPDATES, FILTER_INSTALLED, FILTER_NOT_INSTALLED };
 static int g_filter;
+static int g_category;
 static HbPackage** g_visible;
 static int g_visible_count;
 static int g_visible_capacity;
@@ -494,6 +495,8 @@ static void rebuild_visible(void) {
             case FILTER_NOT_INSTALLED: match = !state->installed; break;
             default: break;
         }
+        if (match && g_category != HBPKG_CAT_ALL && g_manifest.items[i].category != g_category)
+            match = false;
         if (match && package_matches_search(&g_manifest.items[i]))
             g_visible[g_visible_count++] = &g_manifest.items[i];
     }
@@ -507,6 +510,16 @@ static const char* filter_name(void) {
         case FILTER_INSTALLED: return "Installed";
         case FILTER_NOT_INSTALLED: return "Not installed";
         default: return "All";
+    }
+}
+
+static const char* category_name(void) {
+    switch (g_category) {
+        case HBPKG_CAT_UTI: return "UTI";
+        case HBPKG_CAT_APP: return "APP";
+        case HBPKG_CAT_GAME: return "GAME";
+        case HBPKG_CAT_SYS: return "SYS";
+        default: return "ALL";
     }
 }
 
@@ -1072,7 +1085,11 @@ static void draw_shop_content(Ui* ui) {
     ui_text(ui, 24 + ui_text_width(ui, "brewstore", 24) + 10, 27,
             "Codename LisaImai", 9, COLOR_MUTED);
     char filter_label[192];
-    snprintf(filter_label, sizeof(filter_label), "%s · %s", filter_name(), sort_name());
+    if (g_category == HBPKG_CAT_ALL)
+        snprintf(filter_label, sizeof(filter_label), "%s · %s", filter_name(), sort_name());
+    else
+        snprintf(filter_label, sizeof(filter_label), "%s · %s · %s",
+                 filter_name(), category_name(), sort_name());
     const int filter_width = ui_text_width(ui, filter_label, 13);
     int filter_x = UI_WIDTH - 32 - filter_width;
     if (filter_x < 360)
@@ -2463,6 +2480,7 @@ static void install_package(const HbPackage* package, PadState* pad,
  * because another package needed it. Such a library is removed with the last
  * package that uses it. */
 #define LIBS_SUFFIX ".libs"
+#define DEPS_SUFFIX ".deps"
 #define AUTO_SUFFIX ".auto"
 #define DEPENDENCY_DEPTH_MAX 4
 
@@ -2656,6 +2674,135 @@ static void resolve_libraries(const HbPackage* package, const char* nro) {
                    package->title, missing);
     else if (added[0])
         set_status("Installed %s with %s", package->title, added);
+}
+
+static const HbPackage* package_by_appid(const char* appid) {
+    if (!appid || !appid[0])
+        return NULL;
+    for (int i = 0; i < g_manifest.count; i++) {
+        if (g_manifest.items[i].appid[0] &&
+            strcasecmp(g_manifest.items[i].appid, appid) == 0)
+            return &g_manifest.items[i];
+    }
+    return NULL;
+}
+
+/* Finds an installed package other than target that lists target's APPID in
+ * its .deps record. */
+static bool dep_user(const HbPackage* target, char* user, size_t user_size) {
+    if (!target->appid[0])
+        return false;
+    DIR* dir = opendir(INSTALLED_DIR);
+    if (!dir)
+        return false;
+    bool found = false;
+    struct dirent* entry;
+    const size_t suffix_len = strlen(DEPS_SUFFIX);
+    while (!found && (entry = readdir(dir)) != NULL) {
+        const size_t len = strlen(entry->d_name);
+        if (len <= suffix_len || strcmp(entry->d_name + len - suffix_len, DEPS_SUFFIX) != 0)
+            continue;
+        char name[64];
+        if (len - suffix_len >= sizeof(name))
+            continue;
+        memcpy(name, entry->d_name, len - suffix_len);
+        name[len - suffix_len] = '\0';
+        if (strcasecmp(name, target->name) == 0)
+            continue;
+        char path[512];
+        snprintf(path, sizeof(path), INSTALLED_DIR "/%s", entry->d_name);
+        FILE* file = fopen(path, "rb");
+        if (!file)
+            continue;
+        char line[64];
+        while (!found && fgets(line, sizeof(line), file)) {
+            line[strcspn(line, "\r\n")] = '\0';
+            found = strcasecmp(line, target->appid) == 0;
+        }
+        fclose(file);
+        if (found)
+            snprintf(user, user_size, "%.*s", (int)user_size - 1, package_title(name));
+    }
+    closedir(dir);
+    return found;
+}
+
+static void record_depends(const HbPackage* package) {
+    char record[512];
+    installed_record(package->name, DEPS_SUFFIX, record, sizeof(record));
+    FILE* file = package->depends_count ? fopen(record, "wb") : NULL;
+    if (file) {
+        for (int i = 0; i < package->depends_count; i++)
+            fprintf(file, "%s\n", package->depends[i]);
+        fclose(file);
+    } else {
+        remove(record);
+    }
+}
+
+/* Installs or updates to the latest version each APPID listed in the package's
+ * schema "depends" array. */
+static void resolve_depends(const HbPackage* package) {
+    record_depends(package);
+    if (!package->depends_count)
+        return;
+    char added[192] = "";
+    const char* missing = NULL;
+    for (int i = 0; i < package->depends_count; i++) {
+        const HbPackage* dep = package_by_appid(package->depends[i]);
+        if (!dep || dep == package) {
+            if (!missing)
+                missing = package->depends[i];
+            continue;
+        }
+        const InstalledState* state = package_state(dep);
+        const bool was_installed = state && state->installed;
+        const bool needs_install = !was_installed || state->update;
+        if (needs_install && g_dependency_depth < DEPENDENCY_DEPTH_MAX) {
+            g_dependency_depth++;
+            install_package(dep, g_pad, NULL);
+            g_dependency_depth--;
+            if (is_installed(dep)) {
+                if (!was_installed && !dep->system) {
+                    char marker[512];
+                    installed_record(dep->name, AUTO_SUFFIX, marker, sizeof(marker));
+                    FILE* automatic = fopen(marker, "wb");
+                    if (automatic)
+                        fclose(automatic);
+                }
+                const size_t used = strlen(added);
+                snprintf(added + used, sizeof(added) - used, "%s%s", used ? ", " : "",
+                         dep->title);
+            }
+        }
+        if (!missing && !is_installed(dep))
+            missing = dep->title;
+    }
+    if (missing)
+        set_status("Installed %s, but could not install dependency %s.", package->title, missing);
+    else if (added[0])
+        set_status("Installed %s with %s", package->title, added);
+}
+
+static int single_asset_destination(const HbPackage* package, const ZipFilter* filter,
+                                    const char* asset_name, char* out, size_t out_size) {
+    if (package->files_count) {
+        if (zip_destination(filter, package->target, asset_name, out, out_size) != 0)
+            return -1;
+        char dir[512];
+        snprintf(dir, sizeof(dir), "%s", out);
+        char* slash = strrchr(dir, '/');
+        if (slash && slash > dir) {
+            *slash = '\0';
+            if (path_mkdirs(dir) != 0)
+                return -1;
+        }
+        return 0;
+    }
+    snprintf(out, out_size,
+             package->target[strlen(package->target) - 1] == '/' ? "%.255s%.127s" : "%.255s/%.127s",
+             package->target, asset_name);
+    return 0;
 }
 
 /* What an install extracts and where: the package's extractOnly paths or its
@@ -2909,9 +3056,12 @@ static void install_package(const HbPackage* package, PadState* pad,
                 return;
             }
         } else {
-            snprintf(installed_file, sizeof(installed_file),
-                     package->target[strlen(package->target) - 1] == '/' ? "%s%s" : "%s/%s",
-                     package->target, asset_name);
+            if (single_asset_destination(package, &filter, asset_name, installed_file,
+                                         sizeof(installed_file)) != 0) {
+                set_status("Schema has no rule for %s.", asset_name);
+                install_redraw();
+                return;
+            }
             if (!package->system && kaihen_system_file(installed_file)) {
                 set_status("%s comes with kaiHEN; update kaiHEN instead.", asset_name);
                 install_redraw();
@@ -2975,6 +3125,7 @@ static void install_package(const HbPackage* package, PadState* pad,
     }
     reload_system_libraries(package);
     resolve_libraries(package, new_file);
+    resolve_depends(package);
     if (package->system && !package->provides_count && !g_dependency_depth) {
         detect_hen();
         const bool can_reload =
@@ -3141,6 +3292,8 @@ static bool uninstall_package(const HbPackage* package, int* kept_modified_out) 
         remove(path);
     installed_record(package->name, LIBS_SUFFIX, path, sizeof(path));
     remove(path);
+    installed_record(package->name, DEPS_SUFFIX, path, sizeof(path));
+    remove(path);
     installed_record(package->name, AUTO_SUFFIX, path, sizeof(path));
     remove(path);
     if (strcmp(package->marker, HBMENU_PATH) == 0)
@@ -3162,8 +3315,9 @@ static void remove_unused_libraries(char* removed, size_t removed_size) {
             char automatic[512];
             char user[96];
             installed_record(library->name, AUTO_SUFFIX, automatic, sizeof(automatic));
-            if (!library->provides_count || access(automatic, F_OK) != 0 ||
-                !is_installed(library) || library_user(library, user, sizeof(user)))
+            if (library->system || access(automatic, F_OK) != 0 ||
+                !is_installed(library) || library_user(library, user, sizeof(user)) ||
+                dep_user(library, user, sizeof(user)))
                 continue;
             if (!uninstall_package(library, NULL))
                 return;
@@ -3182,7 +3336,8 @@ static void remove_package(const HbPackage* package) {
         return;
     }
     char user[96];
-    const bool needed = library_user(package, user, sizeof(user));
+    const bool needed = library_user(package, user, sizeof(user)) ||
+                        dep_user(package, user, sizeof(user));
     if (needed && !g_settings.dangerous) {
         set_status("%s is still needed by %s.", package->title, user);
         draw_shop(g_ui);
@@ -3317,10 +3472,11 @@ static bool batch_install(const PreparedPackage* prepared) {
                 return false;
             }
         } else {
-            snprintf(installed_file, sizeof(installed_file),
-                     package->target[strlen(package->target) - 1] == '/' ? "%.255s%.127s"
-                                                                        : "%.255s/%.127s",
-                     package->target, prepared->asset_name);
+            if (single_asset_destination(package, &filter, prepared->asset_name, installed_file,
+                                         sizeof(installed_file)) != 0) {
+                set_status("Schema has no rule for %s.", prepared->asset_name);
+                return false;
+            }
             if (!package->system && kaihen_system_file(installed_file)) {
                 set_status("%s comes with kaiHEN; update kaiHEN instead.", prepared->asset_name);
                 return false;
@@ -3369,6 +3525,7 @@ static bool batch_install(const PreparedPackage* prepared) {
     remove(automatic);
     reload_system_libraries(package);
     resolve_libraries(package, new_file);
+    resolve_depends(package);
     return true;
 }
 
@@ -3602,19 +3759,22 @@ static void remove_selected_or_current(HbPackage* current) {
     draw_shop(g_ui);
 }
 
-/* Library packages have a fifth action: the apps that use them. */
+/* Library packages have an extra action: the apps that use them. */
 static int context_option_count(void) {
     const HbPackage* package = visible_package(g_selected);
-    return package && package->provides_count ? 5 : 4;
+    return package && package->provides_count ? 6 : 5;
 }
 
 static void draw_context(Ui* ui) {
     if (!ui)
         return;
     char sort_option[64];
+    char category_option[64];
     snprintf(sort_option, sizeof(sort_option), "Sort order: %s", sort_name());
+    snprintf(category_option, sizeof(category_option), "Category: %s", category_name());
     const char* options[] = {
-        "Install / Update", "Remove", "Refresh catalogs", sort_option, "Used by apps"
+        "Install / Update", "Remove", "Refresh catalogs", sort_option, category_option,
+        "Used by apps"
     };
     const int option_count = context_option_count();
     ui_begin(ui);
@@ -3648,14 +3808,16 @@ static void draw_context(Ui* ui) {
 
 static void context_action(void) {
     HbPackage* package = visible_package(g_selected);
-    if (!package)
-        return;
     switch (g_context_selected) {
         case 0:
+            if (!package)
+                return;
             g_context_menu = false;
             request_install(package, NULL, NULL);
             return;
         case 1:
+            if (!package)
+                return;
             g_context_menu = false;
             remove_selected_or_current(package);
             return;
@@ -3678,6 +3840,16 @@ static void context_action(void) {
             draw_context(g_ui);
             return;
         case 4:
+            g_category = (g_category + 1) % HBPKG_CAT_COUNT;
+            invalidate_visible();
+            g_selected = 0;
+            g_scroll_page = 0;
+            clamp_selection();
+            draw_context(g_ui);
+            return;
+        case 5:
+            if (!package)
+                return;
             g_context_menu = false;
             draw_loading(g_ui, "Reading installed apps...");
             collect_library_users(package);
@@ -4871,13 +5043,11 @@ int main(void) {
             move_selection(selection_step);
             changed = true;
         } else if ((down & HidNpadButton_X) || key_context) {
-            if (visible_count()) {
-                g_context_menu = true;
-                g_context_selected = 0;
-                draw_context(&ui);
-                memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
-                continue;
-            }
+            g_context_menu = true;
+            g_context_selected = visible_count() ? 0 : 4;
+            draw_context(&ui);
+            memcpy(g_previous_keys, keyboard.keys, sizeof(g_previous_keys));
+            continue;
         } else if ((down & HidNpadButton_Minus) || key_view) {
             g_list_view = !g_list_view;
             g_settings.list_view = g_list_view ? 1 : 0;

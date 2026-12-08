@@ -156,7 +156,9 @@ static int parse_extract_only(const char* json, const jsmntok_t* tokens, int cou
  * one of kaiHEN's). A folder (ending in '/') may be the plugin, module or own
  * folder itself; a file needs a name inside it. */
 static int valid_destination(const char* to, const char* name) {
-    static const char* const reserved[] = {"bin", "lib", "config", "logs", "plugins", "modules"};
+    static const char* const reserved[] = {
+        "bin", "lib", "config", "logs", "plugins", "modules", "programs"
+    };
     const size_t length = strlen(to);
     const bool folder = length && to[length - 1] == '/';
     if (strncmp(to, "sdmc:/", 6) != 0 || strstr(to, "..") || strchr(to, '\\'))
@@ -177,7 +179,8 @@ static int valid_destination(const char* to, const char* name) {
     if (!slash && !folder)
         return 0; /* a file directly in sdmc:/kaihen */
     if ((first == 7 && strncmp(rest, "plugins", 7) == 0) ||
-        (first == 7 && strncmp(rest, "modules", 7) == 0))
+        (first == 7 && strncmp(rest, "modules", 7) == 0) ||
+        (first == 8 && strncmp(rest, "programs", 8) == 0))
         return 1;
     if (first != strlen(name) || strncasecmp(rest, name, first) != 0)
         return 0;
@@ -219,6 +222,55 @@ static int parse_files(const char* json, const jsmntok_t* tokens, int count, int
     return 0;
 }
 
+static int valid_appid(const char* appid) {
+    if (strlen(appid) != HBPKG_APPID_LEN)
+        return 0;
+    for (const char* p = appid; *p; p++) {
+        if (!((*p >= '0' && *p <= '9') || (*p >= 'a' && *p <= 'f')))
+            return 0;
+    }
+    return 1;
+}
+
+static int parse_category_name(const char* name) {
+    if (strcasecmp(name, "uti") == 0)
+        return HBPKG_CAT_UTI;
+    if (strcasecmp(name, "app") == 0)
+        return HBPKG_CAT_APP;
+    if (strcasecmp(name, "game") == 0)
+        return HBPKG_CAT_GAME;
+    if (strcasecmp(name, "sys") == 0)
+        return HBPKG_CAT_SYS;
+    return 0;
+}
+
+static int parse_depends(const char* json, const jsmntok_t* tokens, int count, int object,
+                         HbPackage* pkg) {
+    if (!json_object_has(json, tokens, count, object, "depends"))
+        return 0;
+    const int array = json_array_get(json, tokens, count, object, "depends");
+    if (array < 0 || !tokens[array].size || tokens[array].size > HBPKG_MAX_DEPENDS)
+        return -1;
+    int item = array + 1;
+    for (int i = 0; i < tokens[array].size; i++) {
+        if (item >= count || tokens[item].type != JSMN_STRING)
+            return -1;
+        char dep[HBPKG_APPID_LEN + 1];
+        if (json_token_string_strict(json, &tokens[item], dep, sizeof(dep)) != 0 ||
+            !valid_appid(dep))
+            return -1;
+        if (pkg->appid[0] && strcmp(pkg->appid, dep) == 0)
+            return -1;
+        for (int j = 0; j < pkg->depends_count; j++) {
+            if (strcmp(pkg->depends[j], dep) == 0)
+                return -1;
+        }
+        memcpy(pkg->depends[pkg->depends_count++], dep, sizeof(dep));
+        item = json_token_skip(tokens, item, count);
+    }
+    return 0;
+}
+
 /* True when path is one of the files a schema installs. */
 static int schema_installs(const HbPackage* pkg, const char* path) {
     for (int i = 0; i < pkg->files_count; i++) {
@@ -239,6 +291,11 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
     if (get_strict(json, tokens, count, object, "name", pkg->name, sizeof(pkg->name)) != 0 ||
         !safe_name(pkg->name))
         return fail(err, err_size, "invalid name");
+    if (json_object_has(json, tokens, count, object, "appid")) {
+        if (get_strict(json, tokens, count, object, "appid", pkg->appid, sizeof(pkg->appid)) != 0 ||
+            !valid_appid(pkg->appid))
+            return fail(err, err_size, "invalid appid");
+    }
     if (get_optional(json, tokens, count, object, "title", pkg->title, sizeof(pkg->title)) != 0)
         strcpy(pkg->title, pkg->name);
     if (get_optional(json, tokens, count, object, "author", pkg->author, sizeof(pkg->author)) != 0)
@@ -330,9 +387,19 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
         return fail(err, err_size, "invalid extractOnly");
     if (parse_files(json, tokens, count, object, pkg) != 0)
         return fail(err, err_size, "invalid files");
+    if (parse_depends(json, tokens, count, object, pkg) != 0)
+        return fail(err, err_size, "invalid depends");
     bool system = false;
     if (json_object_get_bool(json, tokens, count, object, "system", &system) == 0)
         pkg->system = system;
+    char category[16] = "";
+    if (json_object_has(json, tokens, count, object, "category")) {
+        if (get_strict(json, tokens, count, object, "category", category, sizeof(category)) != 0)
+            return fail(err, err_size, "invalid category");
+        pkg->category = parse_category_name(category);
+    }
+    if (!pkg->category)
+        pkg->category = (pkg->system || pkg->provides_count) ? HBPKG_CAT_SYS : HBPKG_CAT_APP;
     /* A schema package names every destination itself, so the catalogue
      * gives it no target (brewstore before schemas then unpacks it into the
      * app's own folder and stops, as the marker is missing). Its marker is

@@ -17,9 +17,21 @@
 #define HBPKG_SYSTEM_BIN_TARGET "sdmc:/kaihen/bin"
 #define HBPKG_MAX_EXTRACT_ONLY 8
 #define HBPKG_MAX_FILES 8
+#define HBPKG_MAX_DEPENDS 8
+#define HBPKG_APPID_LEN 16
+
+enum {
+    HBPKG_CAT_ALL = 0,
+    HBPKG_CAT_UTI,
+    HBPKG_CAT_APP,
+    HBPKG_CAT_GAME,
+    HBPKG_CAT_SYS,
+    HBPKG_CAT_COUNT
+};
 
 typedef struct {
     char name[64];
+    char appid[HBPKG_APPID_LEN + 1];
     char title[96];
     char author[64];
     char description[512];
@@ -54,6 +66,12 @@ typedef struct {
     /// the archive is skipped. A package with any has target sdmc:/.
     ZipMapping files[HBPKG_MAX_FILES];
     int files_count;
+    /// APPIDs of packages (from the package's schema) whose latest version
+    /// brewstore installs alongside this package.
+    char depends[HBPKG_MAX_DEPENDS][HBPKG_APPID_LEN + 1];
+    int depends_count;
+    /// Store category: HBPKG_CAT_UTI, HBPKG_CAT_APP, HBPKG_CAT_GAME or HBPKG_CAT_SYS.
+    int category;
     /// Part of kaiHEN itself (its libraries, or RO/HEN from a kaiHEN or okaiHEN
     /// release): may write the files system.json lists, must name what it
     /// extracts (extractOnly), and cannot be removed.

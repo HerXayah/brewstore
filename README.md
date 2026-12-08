@@ -40,6 +40,8 @@ To refresh right away:
 - Select ``Refresh catalogs``
 - Wait till its done
 
+The X menu also switches the **Sort order** and **Category** filter (`ALL`, `UTI`, `APP`, `GAME`, `SYS`).
+
 ## Shared libraries
 
 Dynamically linked apps need shared libraries in their own folder or in

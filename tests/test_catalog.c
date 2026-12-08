@@ -194,6 +194,21 @@ int main(void) {
           "schema files parsed", NULL);
     hb_list_free(&catalog_list);
 
+    memset(err, 0, sizeof(err));
+    check(catalog_load(FIXTURE_DIR "/category-depends-catalog.json", &catalog_list,
+                       &catalog_stats, err, sizeof(err)) == 0 &&
+              catalog_list.count == 3 && catalog_stats.skipped == 3,
+          "categories and depends kept, bad appid/depends skipped", err);
+    check(catalog_list.count == 3 &&
+              catalog_list.items[0].category == HBPKG_CAT_GAME &&
+              strcmp(catalog_list.items[0].appid, "1111111111111111") == 0 &&
+              catalog_list.items[0].depends_count == 1 &&
+              strcmp(catalog_list.items[0].depends[0], "2222222222222222") == 0 &&
+              catalog_list.items[1].category == HBPKG_CAT_UTI &&
+              catalog_list.items[2].category == HBPKG_CAT_SYS,
+          "category and depends fields parsed", NULL);
+    hb_list_free(&catalog_list);
+
     if (failures)
         fprintf(stderr, "%d test(s) failed\n", failures);
     else

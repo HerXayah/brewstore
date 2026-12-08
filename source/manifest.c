@@ -233,6 +233,7 @@ int manifest_load(const char* path, HbManifest* manifest, char* err, size_t err_
         memset(pkg, 0, sizeof(*pkg));
         pkg->target_explicit = false;
         pkg->shortcut = true;
+        pkg->category = HBPKG_CAT_APP;
         strcpy(pkg->branch, "main");
         if (object_get(text, tokens, count, object, "name", pkg->name, sizeof(pkg->name)) != 0 ||
             !safe_name(pkg->name)) {
