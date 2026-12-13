@@ -122,6 +122,11 @@ Each source package still lives under `packages/<name>/manifest.json` in
 [brewstore-repo](https://github.com/HerXayah/brewstore-repo), which generates
 `catalog.json` from them.
 
+`tools/catalog_lint` runs brewstore's own catalogue parser on a `catalog.json`
+and lists every entry the console would skip (`make -C tools`, then
+`tools/catalog_lint catalog.json`). brewstore-repo's CI runs it before
+publishing the catalogue.
+
 ## Credits
 
 - Native kaiHEN hot-reload flow and protocol integration: based on [ouncebrew/kaihen-updater](https://github.com/ouncebrew/kaihen-updater) and [ouncebrew/kaihen](https://github.com/ouncebrew/kaihen) ([PR #65](https://github.com/ouncebrew/kaihen/pull/65)).

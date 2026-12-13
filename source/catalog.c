@@ -440,6 +440,11 @@ static int* name_slot(int* slots, size_t mask, const HbPackageList* list, const 
 
 int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
                  char* err, size_t err_size) {
+    return catalog_load_report(path, out, stats, NULL, NULL, err, err_size);
+}
+
+int catalog_load_report(const char* path, HbPackageList* out, CatalogStats* stats,
+                        CatalogSkipReport report, void* user, char* err, size_t err_size) {
     if (stats)
         memset(stats, 0, sizeof(*stats));
     FILE* file = fopen(path, "rb");
@@ -531,6 +536,7 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
         pos = json_token_skip(tokens, object, count);
         if (object >= count || tokens[object].type != JSMN_OBJECT) {
             if (stats) stats->skipped++;
+            if (report) report(index, "", "entry is not an object", user);
             continue;
         }
         HbPackage pkg;
@@ -538,11 +544,18 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
         if (parse_entry(text, tokens, count, object, &pkg, entry_error,
                         sizeof(entry_error)) != 0) {
             if (stats) stats->skipped++;
+            if (report) {
+                char name[64] = "";
+                json_object_get(text, tokens, count, object, "name", name, sizeof(name));
+                report(index, name, entry_error, user);
+            }
             continue;
         }
         int* slot = name_slot(slots, mask, out, pkg.name);
         if (*slot || hb_list_push(out, &pkg) != 0) {
             if (stats) stats->skipped++;
+            if (report)
+                report(index, pkg.name, *slot ? "duplicate name" : "out of memory", user);
             continue;
         }
         *slot = out->count;
