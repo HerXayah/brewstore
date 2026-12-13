@@ -40,7 +40,7 @@ To refresh right away:
 - Select ``Refresh catalogs``
 - Wait till its done
 
-The X menu also switches the **Sort order** and **Category** filter (`ALL`, `UTI`, `APP`, `GAME`, `SYS`).
+The X menu also switches the **Sort order** and **Category** filter (All, Utilities, Applications, Games, System; manifest values `UTI`, `APP`, `GAME`, `SYS`).
 
 ## Shared libraries
 

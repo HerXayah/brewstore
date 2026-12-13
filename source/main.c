@@ -515,11 +515,11 @@ static const char* filter_name(void) {
 
 static const char* category_name(void) {
     switch (g_category) {
-        case HBPKG_CAT_UTI: return "UTI";
-        case HBPKG_CAT_APP: return "APP";
-        case HBPKG_CAT_GAME: return "GAME";
-        case HBPKG_CAT_SYS: return "SYS";
-        default: return "ALL";
+        case HBPKG_CAT_UTI: return "Utilities";
+        case HBPKG_CAT_APP: return "Applications";
+        case HBPKG_CAT_GAME: return "Games";
+        case HBPKG_CAT_SYS: return "System";
+        default: return "All";
     }
 }
 
