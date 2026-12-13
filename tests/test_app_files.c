@@ -110,7 +110,8 @@ int main(void) {
           "hbmenu star follows a renamed NRO", NULL);
 
     /* Old brewstore folder moves to sdmc:/brewstore with its app paths. */
-    system("rm -rf 'sdmc:/brewstore'");
+    if (system("rm -rf 'sdmc:/brewstore'") != 0)
+        return 1;
     mkdir("sdmc:/switch/brewstore", 0755);
     mkdir("sdmc:/switch/brewstore/installed", 0755);
     write_text("sdmc:/switch/brewstore/installed/tool",
