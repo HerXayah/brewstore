@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "count": 11,
+ "count": 12,
  "packages": [
   {
    "url": "https://github.com/example/libinject",
@@ -247,6 +247,21 @@
    "extractOnly": [
     "plugins/"
    ]
+  },
+  {
+   "url": "https://github.com/example/sd-root",
+   "release_tag": "v1",
+   "asset": "sd-root.zip",
+   "download_url": "https://github.com/example/sd-root/releases/download/v1/sd-root.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "sd-root",
+   "files": [
+    {
+     "from": "bundle/",
+     "to": "sdmc:/"
+    }
+   ],
+   "marker": "sdmc:/x"
   }
  ]
 }

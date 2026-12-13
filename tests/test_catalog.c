@@ -21,34 +21,8 @@ static void check(int condition, const char* test, const char* detail) {
     }
 }
 
-static int load_manifest(const char* name, HbManifest* manifest, char* err, size_t err_size) {
-    char path[512];
-    snprintf(path, sizeof(path), "%s/%s", FIXTURE_DIR, name);
-    return manifest_load(path, manifest, err, err_size);
-}
-
 int main(void) {
     char err[256];
-    static HbManifest manifest;
-
-    memset(err, 0, sizeof(err));
-    if (load_manifest("legacy-packages.json", &manifest, err, sizeof(err)) == 0) {
-        check(manifest.include_count == 1, "legacy include count", NULL);
-        check(strcmp(manifest.includes[0], "legacy-manifest.json") == 0,
-              "legacy include value", manifest.includes[0]);
-    } else {
-        check(0, "legacy include load", err);
-    }
-
-    memset(err, 0, sizeof(err));
-    if (load_manifest("legacy-manifest.json", &manifest, err, sizeof(err)) == 0) {
-        check(manifest.count == 1, "legacy package count", NULL);
-        check(strcmp(manifest.items[0].name, "example") == 0, "legacy package name", NULL);
-        check(strcmp(manifest.items[0].target, "sdmc:/switch/example") == 0,
-              "legacy package target", manifest.items[0].target);
-    } else {
-        check(0, "legacy manifest load", err);
-    }
 
     HbPackageList catalog_list = {0};
     CatalogStats catalog_stats;
@@ -98,8 +72,8 @@ int main(void) {
     hb_list_free(&catalog_list);
     memset(err, 0, sizeof(err));
     check(catalog_load(FIXTURE_DIR "/legacy-manifest.json", &catalog_list,
-                       &catalog_stats, err, sizeof(err)) == -2,
-          "legacy format detected", NULL);
+                       &catalog_stats, err, sizeof(err)) == -1,
+          "legacy packages.json format rejected", NULL);
     hb_list_free(&catalog_list);
     memset(err, 0, sizeof(err));
     check(catalog_load(FIXTURE_DIR "/truncated.json", &catalog_list,
@@ -115,6 +89,12 @@ int main(void) {
     check(catalog_load(FIXTURE_DIR "/oversize-catalog.json", &catalog_list,
                        &catalog_stats, err, sizeof(err)) == -1,
           "oversize catalogue rejected", NULL);
+    hb_list_free(&catalog_list);
+    memset(err, 0, sizeof(err));
+    check(catalog_load(FIXTURE_DIR "/huge-size.json", &catalog_list,
+                       &catalog_stats, err, sizeof(err)) == 0 &&
+              catalog_stats.packages == 0 && catalog_stats.skipped == 1,
+          "out-of-range size skipped", NULL);
     hb_list_free(&catalog_list);
     memset(err, 0, sizeof(err));
     check(catalog_load(FIXTURE_DIR "/duplicate-names.json", &catalog_list,
@@ -146,16 +126,6 @@ int main(void) {
     check(!path_safe_relative("a\\b"), "path rejects backslash", NULL);
     check(!path_safe_relative("a:b"), "path rejects colon", NULL);
 
-    memset(err, 0, sizeof(err));
-    check(load_manifest("truncated.json", &manifest, err, sizeof(err)) != 0,
-          "truncated manifest rejected", NULL);
-    memset(err, 0, sizeof(err));
-    check(load_manifest("empty.json", &manifest, err, sizeof(err)) != 0,
-          "empty manifest rejected", NULL);
-    memset(err, 0, sizeof(err));
-    check(load_manifest("oversize.json", &manifest, err, sizeof(err)) != 0,
-          "oversize manifest rejected", NULL);
-
     if (failures) {
         fprintf(stderr, "%d failure(s)\n", failures);
         return 1;
@@ -186,7 +156,7 @@ int main(void) {
     memset(err, 0, sizeof(err));
     check(catalog_load(FIXTURE_DIR "/files-catalog.json", &catalog_list,
                        &catalog_stats, err, sizeof(err)) == 0 &&
-              catalog_list.count == 1 && catalog_stats.skipped == 10,
+              catalog_list.count == 1 && catalog_stats.skipped == 11,
           "schema package kept, unsafe layouts skipped", err);
     check(catalog_list.count == 1 && catalog_list.items[0].files_count == 4 &&
               strcmp(catalog_list.items[0].files[1].from, "libinject/") == 0 &&

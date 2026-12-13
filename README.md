@@ -114,19 +114,13 @@ direct HTTPS `download_url` and a SHA-256. Brewstore no longer needs to resolve
 GitHub releases on the console.
 
 Existing installs that still have the old
-`.../main/packages.json` default are migrated in place on startup. That legacy
-include index remains supported for third-party repositories:
-
-```json
-{
-  "include": [
-    "packages/ounceshell/manifest.json"
-  ]
-}
-```
+`.../main/packages.json` default are migrated in place on startup. The old
+`packages.json` format (including `include` indexes) is no longer read: every
+repository must serve a `catalog.json` catalogue.
 
 Each source package still lives under `packages/<name>/manifest.json` in
-[brewstore-repo](https://github.com/HerXayah/brewstore-repo).
+[brewstore-repo](https://github.com/HerXayah/brewstore-repo), which generates
+`catalog.json` from them.
 
 ## Credits
 

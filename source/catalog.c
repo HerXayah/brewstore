@@ -5,6 +5,7 @@
 #include "path_safe.h"
 
 #include <ctype.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,22 +32,7 @@ static int fail(char* err, size_t err_size, const char* message) {
     return -1;
 }
 
-static int get_strict(const char* json, const jsmntok_t* tokens, int count, int object,
-                      const char* key, char* out, size_t out_size) {
-    /* json_object_get uses the truncating decoder; use a strict lookup below. */
-    if (object < 0 || object >= count || tokens[object].type != JSMN_OBJECT)
-        return -1;
-    int pos = object + 1;
-    for (int pair = 0; pair < tokens[object].size && pos < count; pair++) {
-        const int value = pos + 1;
-        char name[64];
-        if (json_token_string(json, &tokens[pos], name, sizeof(name)) == 0 &&
-            strcmp(name, key) == 0 && value < count)
-            return json_token_string_strict(json, &tokens[value], out, out_size);
-        pos = json_token_skip(tokens, value, count);
-    }
-    return -1;
-}
+#define get_strict json_object_get_strict
 
 static int get_optional(const char* json, const jsmntok_t* tokens, int count,
                         int object, const char* key, char* out, size_t out_size) {
@@ -165,7 +151,7 @@ static int valid_destination(const char* to, const char* name) {
         return 0;
     char path[sizeof(((ZipMapping*)0)->to)];
     snprintf(path, sizeof(path), "%s", to + 6);
-    if (folder)
+    if (folder && path[0])
         path[strlen(path) - 1] = '\0';
     if (!safe_relative(path))
         return 0;
@@ -364,8 +350,9 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
         if (get_strict(json, tokens, count, object, "size", text, sizeof(text)) != 0)
             return fail(err, err_size, "invalid size");
         char* end = NULL;
+        errno = 0;
         const unsigned long long size = strtoull(text, &end, 10);
-        if (!text[0] || text[0] == '-' || !end || *end)
+        if (!text[0] || text[0] == '-' || !end || *end || errno == ERANGE)
             return fail(err, err_size, "invalid size");
         pkg->size = size;
         pkg->size_known = true;
@@ -434,6 +421,23 @@ static int parse_entry(const char* json, const jsmntok_t* tokens, int count, int
     return 0;
 }
 
+/* Package names compare case-insensitively; this hashes them the same way. */
+static unsigned name_hash(const char* name) {
+    unsigned hash = 2166136261u;
+    for (const char* p = name; *p; p++)
+        hash = (hash ^ (unsigned char)tolower((unsigned char)*p)) * 16777619u;
+    return hash;
+}
+
+/* Open-addressing set of indices into list->items (stored as index + 1).
+ * Returns the slot holding a package named `name`, or the empty slot for it. */
+static int* name_slot(int* slots, size_t mask, const HbPackageList* list, const char* name) {
+    size_t slot = name_hash(name) & mask;
+    while (slots[slot] && strcasecmp(list->items[slots[slot] - 1].name, name) != 0)
+        slot = (slot + 1) & mask;
+    return &slots[slot];
+}
+
 int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
                  char* err, size_t err_size) {
     if (stats)
@@ -446,9 +450,9 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
         fclose(file);
         return fail(err, err_size, "out of memory");
     }
-    const size_t length = fread(text, 1, CATALOG_MAX_BYTES, file);
+    const size_t length = fread(text, 1, CATALOG_MAX_BYTES + 1, file);
     fclose(file);
-    if (length == 0 || length >= CATALOG_MAX_BYTES) {
+    if (length == 0 || length > CATALOG_MAX_BYTES) {
         free(text);
         return fail(err, err_size, "catalogue is empty or too large");
     }
@@ -459,7 +463,7 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
     const int needed = jsmn_parse(&parser, text, length, NULL, 0);
     if (needed <= 0) {
         free(text);
-        return -2;
+        return fail(err, err_size, "invalid catalogue JSON");
     }
     jsmntok_t* tokens = malloc(sizeof(*tokens) * (size_t)needed);
     if (!tokens) {
@@ -477,7 +481,7 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
     if (get_strict(text, tokens, count, 0, "schema_version", schema, sizeof(schema)) != 0) {
         free(tokens);
         free(text);
-        return -2;
+        return fail(err, err_size, "not a catalogue: missing schema_version");
     }
     if (strcmp(schema, "1") != 0) {
         free(tokens);
@@ -495,12 +499,30 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
         if (get_strict(text, tokens, count, 0, "count", count_text, sizeof(count_text)) != 0)
             { free(tokens); free(text); return fail(err, err_size, "invalid count"); }
         char* end = NULL;
+        errno = 0;
         const long declared = strtol(count_text, &end, 10);
-        if (!count_text[0] || !end || *end || declared != tokens[packages].size) {
+        if (!count_text[0] || !end || *end || errno == ERANGE ||
+            declared != tokens[packages].size) {
             free(tokens);
             free(text);
             return fail(err, err_size, "catalogue count mismatch");
         }
+    }
+
+    size_t slot_count = 64;
+    while (slot_count < 2 * ((size_t)out->count + (size_t)tokens[packages].size))
+        slot_count *= 2;
+    int* slots = calloc(slot_count, sizeof(*slots));
+    if (!slots) {
+        free(tokens);
+        free(text);
+        return fail(err, err_size, "out of memory");
+    }
+    const size_t mask = slot_count - 1;
+    for (int i = 0; i < out->count; i++) {
+        int* slot = name_slot(slots, mask, out, out->items[i].name);
+        if (!*slot)
+            *slot = i + 1;
     }
 
     int pos = packages + 1;
@@ -518,19 +540,15 @@ int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
             if (stats) stats->skipped++;
             continue;
         }
-        bool duplicate = false;
-        for (int i = 0; i < out->count; i++) {
-            if (strcasecmp(out->items[i].name, pkg.name) == 0) {
-                duplicate = true;
-                break;
-            }
-        }
-        if (duplicate || hb_list_push(out, &pkg) != 0) {
+        int* slot = name_slot(slots, mask, out, pkg.name);
+        if (*slot || hb_list_push(out, &pkg) != 0) {
             if (stats) stats->skipped++;
             continue;
         }
+        *slot = out->count;
         if (stats) stats->packages++;
     }
+    free(slots);
     free(tokens);
     free(text);
     return 0;

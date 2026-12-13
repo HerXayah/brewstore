@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-// brewstore package manifest: a small JSON file listing GitHub archives to install
-// under sdmc:/switch or the configured app root. Deliberately no installer, no NAND.
+// brewstore package model: one catalogue entry (see catalog.h) and a growable list of them.
 #pragma once
 
 #include <stdbool.h>
@@ -8,8 +7,6 @@
 
 #include "zip.h"
 
-#define HBPKG_LEGACY_MAX_PACKAGES 1024
-#define HBPKG_MAX_INCLUDES 1024
 #define HB_PACKAGES_SANITY_MAX 20000
 #define HBPKG_MAX_PROVIDES 8
 #define HBPKG_LIBRARY_TARGET "sdmc:/kaihen/lib"
@@ -79,13 +76,6 @@ typedef struct {
 } HbPackage;
 
 typedef struct {
-    HbPackage items[HBPKG_LEGACY_MAX_PACKAGES];
-    int count;
-    char includes[HBPKG_MAX_INCLUDES][256];
-    int include_count;
-} HbManifest;
-
-typedef struct {
     HbPackage* items;
     int count;
     int capacity;
@@ -97,10 +87,3 @@ int hb_list_reserve(HbPackageList* list, int capacity);
 int hb_list_push(HbPackageList* list, const HbPackage* package);
 /// Releases the list and resets it.
 void hb_list_free(HbPackageList* list);
-
-/// Reads and validates a manifest. Returns 0 on success, -1 on failure with a
-/// human-readable message in err.
-int manifest_load(const char* path, HbManifest* manifest, char* err, size_t err_size);
-
-/// Fills target with a safe default if the manifest omitted it.
-int manifest_default_target(const char* name, char* target, size_t target_size);

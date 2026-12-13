@@ -39,7 +39,6 @@
 
 #define BREWSTORE_ROOT "sdmc:/brewstore"
 #define LEGACY_BREWSTORE_ROOT "sdmc:/switch/brewstore"
-#define MANIFEST_PATH BREWSTORE_ROOT "/packages.json"
 #define CACHE_DIR BREWSTORE_ROOT "/cache"
 #define ICON_DIR CACHE_DIR "/icons"
 #define ASSET_CACHE_DIR CACHE_DIR "/assets"
@@ -183,6 +182,8 @@ static bool prompt_text(const char* header, const char* guide, const char* initi
                         char* out, size_t out_size);
 static void draw_confirm(Ui* ui);
 static void add_test_repo(void);
+static bool test_package_from_url(const char* url, HbPackage* package,
+                                  char* err, size_t err_size);
 static void add_repository(void);
 static void repo_cache_path(const char* url, char* out, size_t out_size);
 static void prune_empty_parents(char* path);
@@ -386,8 +387,14 @@ typedef struct {
 static InstalledState* g_installed;
 static int g_installed_capacity;
 
+/* The list needs rebuilding (filter, sort, category or search changed). */
 static void invalidate_visible(void) {
     g_visible_dirty = true;
+}
+
+/* What is installed changed: re-read install state from the SD card too. */
+static void invalidate_states(void) {
+    invalidate_visible();
     if (g_installed && g_installed_capacity > 0)
         memset(g_installed, 0, sizeof(*g_installed) * (size_t)g_installed_capacity);
 }
@@ -2554,6 +2561,17 @@ static const char* package_title(const char* name) {
     return name;
 }
 
+/* A record left behind by a package that is no longer installed (its files
+ * were deleted by hand): it must not keep anything "in use". A package missing
+ * from the catalogues is assumed to still be installed. */
+static bool record_owner_gone(const char* name) {
+    for (int i = 0; i < g_manifest.count; i++) {
+        if (strcmp(g_manifest.items[i].name, name) == 0)
+            return !is_installed(&g_manifest.items[i]);
+    }
+    return false;
+}
+
 /* Finds an installed package other than the library that records one of the
  * library's files in its .libs list. */
 static bool library_user(const HbPackage* library, char* user, size_t user_size) {
@@ -2571,7 +2589,7 @@ static bool library_user(const HbPackage* library, char* user, size_t user_size)
             continue;
         char name[256];
         snprintf(name, sizeof(name), "%.*s", (int)(length - suffix), entry->d_name);
-        if (strcmp(name, library->name) == 0)
+        if (strcmp(name, library->name) == 0 || record_owner_gone(name))
             continue;
         char path[512];
         installed_record(name, LIBS_SUFFIX, path, sizeof(path));
@@ -2639,11 +2657,20 @@ static int record_library_needs(const HbPackage* package, const char* nro,
  * sdmc:/kaihen/lib and installs each missing one whose library package is in
  * the catalogue. A dynamically linked app without one does not start (hbmenu
  * shows 2346-0201), so a library that stays missing is reported. */
-static void resolve_libraries(const HbPackage* package, const char* nro) {
+/* Appends a title to a ", "-separated list. */
+static void append_title(char* list, size_t list_size, const char* title) {
+    const size_t used = strlen(list);
+    snprintf(list + used, list_size - used, "%s%s", used ? ", " : "", title);
+}
+
+/* Installs the library packages the package's NRO needs. Adds what it
+ * installed to `added`; a library it could not provide goes in `problem`. */
+static void resolve_libraries(const HbPackage* package, const char* nro,
+                              char* added, size_t added_size,
+                              char* problem, size_t problem_size) {
     char needs[64][64];
     const int count = record_library_needs(package, nro, needs, 64);
 
-    char added[192] = "";
     const char* missing = NULL;
     for (int i = 0; i < count; i++) {
         if (library_present(needs[i]))
@@ -2659,21 +2686,18 @@ static void resolve_libraries(const HbPackage* package, const char* nro) {
                 FILE* automatic = fopen(marker, "wb");
                 if (automatic)
                     fclose(automatic);
-                const size_t used = strlen(added);
-                snprintf(added + used, sizeof(added) - used, "%s%s", used ? ", " : "",
-                         provider->title);
+                append_title(added, added_size, provider->title);
             }
         }
         if (!missing && !library_present(needs[i]))
             missing = needs[i];
     }
     if (missing)
-        set_status(library_provider(missing)
-                       ? "Installed %s, but could not install %s it needs."
-                       : "Installed %s, but it needs %s: update kaiHEN.",
-                   package->title, missing);
-    else if (added[0])
-        set_status("Installed %s with %s", package->title, added);
+        snprintf(problem, problem_size,
+                 library_provider(missing)
+                     ? "Installed %s, but could not install %s it needs."
+                     : "Installed %s, but it needs %s: update kaiHEN.",
+                 package->title, missing);
 }
 
 static const HbPackage* package_by_appid(const char* appid) {
@@ -2707,7 +2731,7 @@ static bool dep_user(const HbPackage* target, char* user, size_t user_size) {
             continue;
         memcpy(name, entry->d_name, len - suffix_len);
         name[len - suffix_len] = '\0';
-        if (strcasecmp(name, target->name) == 0)
+        if (strcasecmp(name, target->name) == 0 || record_owner_gone(name))
             continue;
         char path[512];
         snprintf(path, sizeof(path), INSTALLED_DIR "/%s", entry->d_name);
@@ -2742,11 +2766,11 @@ static void record_depends(const HbPackage* package) {
 
 /* Installs or updates to the latest version each APPID listed in the package's
  * schema "depends" array. */
-static void resolve_depends(const HbPackage* package) {
+static void resolve_depends(const HbPackage* package, char* added, size_t added_size,
+                            char* problem, size_t problem_size) {
     record_depends(package);
     if (!package->depends_count)
         return;
-    char added[192] = "";
     const char* missing = NULL;
     for (int i = 0; i < package->depends_count; i++) {
         const HbPackage* dep = package_by_appid(package->depends[i]);
@@ -2770,16 +2794,27 @@ static void resolve_depends(const HbPackage* package) {
                     if (automatic)
                         fclose(automatic);
                 }
-                const size_t used = strlen(added);
-                snprintf(added + used, sizeof(added) - used, "%s%s", used ? ", " : "",
-                         dep->title);
+                append_title(added, added_size, dep->title);
             }
         }
         if (!missing && !is_installed(dep))
             missing = dep->title;
     }
     if (missing)
-        set_status("Installed %s, but could not install dependency %s.", package->title, missing);
+        snprintf(problem, problem_size, "Installed %s, but could not install dependency %s.",
+                 package->title, missing);
+}
+
+/* After an install: brings in the libraries and dependencies the package
+ * needs, then reports them in one status line. */
+static void resolve_requirements(const HbPackage* package, const char* nro) {
+    char added[192] = "";
+    char problem[256] = "";
+    resolve_libraries(package, nro, added, sizeof(added), problem, sizeof(problem));
+    char depends_problem[256] = "";
+    resolve_depends(package, added, sizeof(added), depends_problem, sizeof(depends_problem));
+    if (problem[0] || depends_problem[0])
+        set_status("%s", problem[0] ? problem : depends_problem);
     else if (added[0])
         set_status("Installed %s with %s", package->title, added);
 }
@@ -2935,160 +2970,150 @@ static void install_redraw(void) {
         draw_shop(g_ui);
 }
 
-static void install_package(const HbPackage* package, PadState* pad,
-                            const ReleaseChoice* choice) {
-    app_log("install: start %s version=%s url=%s choice=%s", package->name,
-            package->version, package->download_url, choice ? choice->url : "(none)");
-    if (!g_network_ready) {
-        set_status("Network is unavailable.");
-        install_redraw();
-        return;
-    }
+/* A package downloaded and verified, ready to install. */
+typedef struct {
+    const HbPackage* package;
+    char cache[512];
+    char hash[65];
+    char asset_name[128];
+    char error[256];
+    bool ok;
+} PreparedPackage;
 
-    char url[1024];
-    char asset_name[128] = "";
+/* Finds what to download for the package (or the chosen release), checks
+ * free space, downloads it and verifies its SHA-256. `index` 0 is a single
+ * install; batch installs number their downloads from 1 so they can coexist.
+ * On failure, error holds a sentence for the status line. */
+static bool prepare_package(PreparedPackage* prepared, const HbPackage* package,
+                            const ReleaseChoice* choice, int index, PadState* pad) {
+    memset(prepared, 0, sizeof(*prepared));
+    prepared->package = package;
+    char url[1024] = "";
     char error[256] = {0};
     unsigned long long asset_size = 0;
     if (choice) {
         snprintf(url, sizeof(url), "%s", choice->url);
-        snprintf(asset_name, sizeof(asset_name), "%s", choice->asset);
+        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "%s", choice->asset);
     } else if (package->download_url[0]) {
         snprintf(url, sizeof(url), "%s", package->download_url);
-        snprintf(asset_name, sizeof(asset_name), "%s", package->asset);
+        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "%s", package->asset);
         if (package->size_known)
             asset_size = package->size;
     } else if (package->release[0] || is_plain_github_repo(package->url)) {
-        if (release_lookup_with_progress(package, url, sizeof(url), asset_name,
-                                         sizeof(asset_name), &asset_size,
+        if (release_lookup_with_progress(package, url, sizeof(url), prepared->asset_name,
+                                         sizeof(prepared->asset_name), &asset_size,
                                          error, sizeof(error)) != 0) {
-            set_status("Release failed: %s", error);
-            install_redraw();
-            return;
+            snprintf(prepared->error, sizeof(prepared->error), "Release failed: %.200s", error);
+            return false;
         }
     } else if (package->asset[0]) {
         snprintf(url, sizeof(url), "%s", package->url);
-        snprintf(asset_name, sizeof(asset_name), "%s", package->asset);
+        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "%s", package->asset);
     } else if (http_github_archive_url(package->url, package->branch, url, sizeof(url)) != 0) {
-        set_status("Could not resolve the package URL.");
-        install_redraw();
-        return;
+        snprintf(prepared->error, sizeof(prepared->error), "Could not resolve the package URL.");
+        return false;
     } else {
-        snprintf(asset_name, sizeof(asset_name), "package.zip");
+        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "package.zip");
     }
 
     if (asset_size && !has_free_space(asset_size)) {
-        set_status("Not enough free SD space for %s.", package->title);
-        install_redraw();
-        return;
+        snprintf(prepared->error, sizeof(prepared->error), "Not enough free SD space.");
+        return false;
     }
 
-    char cache[512];
-    snprintf(cache, sizeof(cache), CACHE_DIR "/%s", asset_name[0] ? "release-asset" : "package.zip");
-    set_status("Downloading %s ...", package->title);
-    install_redraw();
-
+    if (index)
+        snprintf(prepared->cache, sizeof(prepared->cache), CACHE_DIR "/batch-%d", index);
+    else
+        snprintf(prepared->cache, sizeof(prepared->cache), CACHE_DIR "/%s",
+                 prepared->asset_name[0] ? "release-asset" : "package.zip");
     DownloadJob job;
     memset(&job, 0, sizeof(job));
     snprintf(job.url, sizeof(job.url), "%s", url);
-    snprintf(job.cache, sizeof(job.cache), "%s", cache);
+    snprintf(job.cache, sizeof(job.cache), "%s", prepared->cache);
     job.expected_total = asset_size;
     job.size_limit = asset_size;
     job.title = package->title;
-    const int download_result = run_download(&job, pad);
-    if (download_result == -2 || job.cancel) {
-        g_ignore_b = true;
+    const int result = run_download(&job, pad);
+    if (result == -2 || job.cancel) {
         g_batch_stop = true;
-        if (job.size_exceeded)
-            set_status("Download exceeded the expected asset size.");
-        else
-            set_status("Download cancelled.");
-        install_redraw();
-        return;
+        g_ignore_b = true;
+        snprintf(prepared->error, sizeof(prepared->error), "%s",
+                 job.size_exceeded ? "Download exceeded the expected asset size."
+                                   : "Download cancelled.");
+        return false;
     }
-    if (download_result != 0) {
-        set_status("Download failed: %s", job.error[0] ? job.error : "network error");
-        install_redraw();
-        return;
+    if (result != 0) {
+        snprintf(prepared->error, sizeof(prepared->error), "Download failed: %.200s",
+                 job.error[0] ? job.error : "network error");
+        return false;
     }
-    char hash[65];
-    snprintf(hash, sizeof(hash), "%s", job.hash);
+    snprintf(prepared->hash, sizeof(prepared->hash), "%s", job.hash);
     const char* expected_sha = choice ? choice->sha256 : package->sha256;
     if (!g_settings.dangerous && expected_sha[0] &&
-        strcasecmp(hash, expected_sha) != 0) {
-        remove(cache);
-        set_status("SHA-256 mismatch.");
-        install_redraw();
-        return;
+        strcasecmp(prepared->hash, expected_sha) != 0) {
+        snprintf(prepared->error, sizeof(prepared->error), "SHA-256 mismatch.");
+        remove(prepared->cache);
+        return false;
     }
+    prepared->ok = true;
+    return true;
+}
 
+/* Writes a prepared package to the SD card, records it and brings in what it
+ * needs. On failure the status line says why. */
+static bool install_prepared(const PreparedPackage* prepared) {
+    const HbPackage* package = prepared->package;
+    const char* asset_name = prepared->asset_name;
     if (strcmp(package->target, "sdmc:/") == 0 && !asset_name[0]) {
         set_status("The SD card root target needs a release asset.");
-        install_redraw();
-        return;
+        return false;
     }
     if (strcmp(package->target, "sdmc:/switch") == 0 &&
         (!asset_name[0] || archive_is_archive(asset_name))) {
         set_status("sdmc:/switch only accepts a single non-archive asset.");
-        install_redraw();
-        return;
+        return false;
     }
 
     draw_install_progress(g_ui, package->title, "Preparing install", 10);
     if (strcmp(package->target, "sdmc:/") != 0 && path_mkdirs(package->target) != 0) {
-        set_status("Could not prepare the install target.");
-        install_redraw();
-        return;
+        set_status("Could not prepare the install target for %s.", package->title);
+        return false;
     }
 
     char installed_file[512] = "";
+    char error[256] = {0};
     const char* only[HBPKG_MAX_EXTRACT_ONLY];
     const ZipFilter filter = package_filter(package, only);
     ExtractCapture capture;
     memset(&capture, 0, sizeof(capture));
-    if (asset_name[0]) {
-        if (archive_is_archive(asset_name)) {
-            capture_begin(&capture, package);
-            if (extract_with_progress(package, cache, asset_name, &filter, &capture,
-                                      error, sizeof(error)) != 0) {
-                capture_cancel(&capture);
-                set_status("Extract failed: %s", error);
-                install_redraw();
-                return;
-            }
-        } else {
-            if (single_asset_destination(package, &filter, asset_name, installed_file,
-                                         sizeof(installed_file)) != 0) {
-                set_status("Schema has no rule for %s.", asset_name);
-                install_redraw();
-                return;
-            }
-            if (!package->system && kaihen_system_file(installed_file)) {
-                set_status("%s comes with kaiHEN; update kaiHEN instead.", asset_name);
-                install_redraw();
-                return;
-            }
-            if (copy_with_progress(package, cache, installed_file) != 0) {
-                set_status("Could not write the release asset.");
-                install_redraw();
-                return;
-            }
-            capture_single(package, installed_file);
+    if (asset_name[0] && !archive_is_archive(asset_name)) {
+        if (single_asset_destination(package, &filter, asset_name, installed_file,
+                                     sizeof(installed_file)) != 0) {
+            set_status("Schema has no rule for %s.", asset_name);
+            return false;
         }
+        if (!package->system && kaihen_system_file(installed_file)) {
+            set_status("%s comes with kaiHEN; update kaiHEN instead.", asset_name);
+            return false;
+        }
+        if (copy_with_progress(package, prepared->cache, installed_file) != 0) {
+            set_status("Could not write the release asset for %s.", package->title);
+            return false;
+        }
+        capture_single(package, installed_file);
     } else {
         capture_begin(&capture, package);
-        if (extract_with_progress(package, cache, asset_name, &filter, &capture,
+        if (extract_with_progress(package, prepared->cache, asset_name, &filter, &capture,
                                   error, sizeof(error)) != 0) {
             capture_cancel(&capture);
             set_status("Extract failed: %s", error);
-            install_redraw();
-            return;
+            return false;
         }
     }
     if (!install_complete(package)) {
         capture_cancel(&capture);
         set_status("Install incomplete: expected file was not written.");
-        install_redraw();
-        return;
+        return false;
     }
     capture_finish(&capture);
 
@@ -3107,9 +3132,8 @@ static void install_package(const HbPackage* package, PadState* pad,
     const unsigned long long now = (unsigned long long)time(NULL);
     if (!installed_at)
         installed_at = now;
-    updated_at = now;
-    write_state(package, hash, installed_file, installed_at, updated_at);
-    invalidate_visible();
+    write_state(package, prepared->hash, installed_file, installed_at, now);
+    invalidate_states();
     update_shortcut(package, installed_file);
     if (strcmp(package->version, "latest") == 0 ||
         strcmp(package->version, "test") == 0 ||
@@ -3124,8 +3148,31 @@ static void install_package(const HbPackage* package, PadState* pad,
         remove(automatic);
     }
     reload_system_libraries(package);
-    resolve_libraries(package, new_file);
-    resolve_depends(package);
+    resolve_requirements(package, new_file);
+    return true;
+}
+
+static void install_package(const HbPackage* package, PadState* pad,
+                            const ReleaseChoice* choice) {
+    app_log("install: start %s version=%s url=%s choice=%s", package->name,
+            package->version, package->download_url, choice ? choice->url : "(none)");
+    if (!g_network_ready) {
+        set_status("Network is unavailable.");
+        install_redraw();
+        return;
+    }
+    set_status("Downloading %s ...", package->title);
+    install_redraw();
+    PreparedPackage prepared;
+    if (!prepare_package(&prepared, package, choice, 0, pad)) {
+        set_status("%s", prepared.error);
+        install_redraw();
+        return;
+    }
+    if (!install_prepared(&prepared)) {
+        install_redraw();
+        return;
+    }
     if (package->system && !package->provides_count && !g_dependency_depth) {
         detect_hen();
         const bool can_reload =
@@ -3298,7 +3345,7 @@ static bool uninstall_package(const HbPackage* package, int* kept_modified_out) 
     remove(path);
     if (strcmp(package->marker, HBMENU_PATH) == 0)
         detect_hbmenu();
-    invalidate_visible();
+    invalidate_states();
     shortcuts_remove(SHORTCUTS_PATH, package->name);
     return true;
 }
@@ -3369,164 +3416,6 @@ static void remove_package(const HbPackage* package) {
     else
         set_status("Removed %s.", package->title);
     draw_shop(g_ui);
-}
-
-typedef struct {
-    HbPackage* package;
-    char cache[512];
-    char hash[65];
-    char asset_name[128];
-    char error[128];
-    bool ok;
-} PreparedPackage;
-
-static bool batch_prepare(PreparedPackage* prepared, HbPackage* package, int index) {
-    memset(prepared, 0, sizeof(*prepared));
-    prepared->package = package;
-    char url[1024] = "";
-    char error[128] = {0};
-    unsigned long long asset_size = 0;
-    if (package->download_url[0]) {
-        snprintf(url, sizeof(url), "%s", package->download_url);
-        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "%s", package->asset);
-        if (package->size_known)
-            asset_size = package->size;
-    } else if (package->release[0] || is_plain_github_repo(package->url)) {
-        if (release_lookup_with_progress(package, url, sizeof(url), prepared->asset_name,
-                                         sizeof(prepared->asset_name), &asset_size,
-                                         error, sizeof(error)) != 0) {
-            snprintf(prepared->error, sizeof(prepared->error), "%s", error);
-            return false;
-        }
-    } else if (package->asset[0]) {
-        snprintf(url, sizeof(url), "%s", package->url);
-        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "%s", package->asset);
-    } else if (http_github_archive_url(package->url, package->branch, url, sizeof(url)) != 0) {
-        snprintf(prepared->error, sizeof(prepared->error), "cannot resolve URL");
-        return false;
-    } else {
-        snprintf(prepared->asset_name, sizeof(prepared->asset_name), "package.zip");
-    }
-
-    snprintf(prepared->cache, sizeof(prepared->cache), CACHE_DIR "/batch-%d", index);
-    DownloadJob job;
-    memset(&job, 0, sizeof(job));
-    snprintf(job.url, sizeof(job.url), "%s", url);
-    snprintf(job.cache, sizeof(job.cache), "%s", prepared->cache);
-    job.expected_total = asset_size;
-    job.size_limit = asset_size;
-    job.title = package->title;
-    const int result = run_download(&job, g_pad);
-    if (result == -2 || job.cancel) {
-        g_batch_stop = true;
-        g_ignore_b = true;
-        snprintf(prepared->error, sizeof(prepared->error), "cancelled");
-        return false;
-    }
-    if (result != 0) {
-        snprintf(prepared->error, sizeof(prepared->error), "%.127s",
-                 job.error[0] ? job.error : "download failed");
-        return false;
-    }
-    snprintf(prepared->hash, sizeof(prepared->hash), "%s", job.hash);
-    const char* expected_sha = package->sha256;
-    if (!g_settings.dangerous && expected_sha[0] &&
-        strcasecmp(prepared->hash, expected_sha) != 0) {
-        snprintf(prepared->error, sizeof(prepared->error), "SHA-256 mismatch");
-        remove(prepared->cache);
-        return false;
-    }
-    prepared->ok = true;
-    return true;
-}
-
-static bool batch_install(const PreparedPackage* prepared) {
-    HbPackage* package = prepared->package;
-    if (strcmp(package->target, "sdmc:/") == 0 && !prepared->asset_name[0]) {
-        set_status("The SD card root target needs a release asset.");
-        return false;
-    }
-    if (strcmp(package->target, "sdmc:/switch") == 0 &&
-        (!prepared->asset_name[0] || archive_is_archive(prepared->asset_name))) {
-        set_status("sdmc:/switch needs a single non-archive asset.");
-        return false;
-    }
-    draw_install_progress(g_ui, package->title, "Preparing install", 10);
-    if (strcmp(package->target, "sdmc:/") != 0 && path_mkdirs(package->target) != 0) {
-        set_status("Could not prepare %s.", package->title);
-        return false;
-    }
-    char installed_file[512] = "";
-    char error[256] = {0};
-    const char* only[HBPKG_MAX_EXTRACT_ONLY];
-    const ZipFilter filter = package_filter(package, only);
-    ExtractCapture capture;
-    memset(&capture, 0, sizeof(capture));
-    if (prepared->asset_name[0]) {
-        if (archive_is_archive(prepared->asset_name)) {
-            capture_begin(&capture, package);
-            if (extract_with_progress(package, prepared->cache, prepared->asset_name,
-                                      &filter, &capture, error, sizeof(error)) != 0) {
-                capture_cancel(&capture);
-                set_status("Extract failed: %s", error);
-                return false;
-            }
-        } else {
-            if (single_asset_destination(package, &filter, prepared->asset_name, installed_file,
-                                         sizeof(installed_file)) != 0) {
-                set_status("Schema has no rule for %s.", prepared->asset_name);
-                return false;
-            }
-            if (!package->system && kaihen_system_file(installed_file)) {
-                set_status("%s comes with kaiHEN; update kaiHEN instead.", prepared->asset_name);
-                return false;
-            }
-            if (copy_with_progress(package, prepared->cache, installed_file) != 0) {
-                set_status("Could not write %s.", package->title);
-                return false;
-            }
-            capture_single(package, installed_file);
-        }
-    } else {
-        capture_begin(&capture, package);
-        if (extract_with_progress(package, prepared->cache, prepared->asset_name, &filter,
-                                  &capture, error, sizeof(error)) != 0) {
-            capture_cancel(&capture);
-            set_status("Extract failed: %s", error);
-            return false;
-        }
-    }
-    if (!install_complete(package)) {
-        capture_cancel(&capture);
-        set_status("Install incomplete: expected file was not written.");
-        return false;
-    }
-    capture_finish(&capture);
-    draw_install_progress(g_ui, package->title, "Finishing", 90);
-    char old_version[64];
-    char old_hash[65];
-    char old_file[512];
-    unsigned long long installed_at = 0;
-    unsigned long long updated_at = 0;
-    read_state(package, old_version, sizeof(old_version), old_hash, sizeof(old_hash),
-               old_file, sizeof(old_file), &installed_at, &updated_at);
-    char new_file[512];
-    if (!shortcut_target(package, installed_file, new_file, sizeof(new_file)))
-        new_file[0] = '\0';
-    preserve_hbmenu_star(old_file, new_file);
-    const unsigned long long now = (unsigned long long)time(NULL);
-    if (!installed_at)
-        installed_at = now;
-    write_state(package, prepared->hash, installed_file, installed_at, now);
-    invalidate_visible();
-    update_shortcut(package, installed_file);
-    char automatic[512];
-    installed_record(package->name, AUTO_SUFFIX, automatic, sizeof(automatic));
-    remove(automatic);
-    reload_system_libraries(package);
-    resolve_libraries(package, new_file);
-    resolve_depends(package);
-    return true;
 }
 
 /* Installing kaiHEN or okaiHEN replaces kaiHEN's own files on the SD card, so
@@ -3678,9 +3567,9 @@ static void install_selected_or_current(HbPackage* current, PadState* pad) {
         if (!is_marked(&g_manifest.items[i]))
             continue;
         g_batch_index = ++number;
-        if (!batch_prepare(&prepared[number - 1], &g_manifest.items[i], number)) {
-            prepared[number - 1].ok = false;
-        }
+        if (!prepare_package(&prepared[number - 1], &g_manifest.items[i], NULL, number,
+                             g_pad))
+            set_status("%s: %s", g_manifest.items[i].title, prepared[number - 1].error);
     }
 
     bool replaced_kaihen = false;
@@ -3691,7 +3580,7 @@ static void install_selected_or_current(HbPackage* current, PadState* pad) {
     for (int i = 0; i < total && !g_batch_stop; i++) {
         g_batch_index = ++number;
         g_batch_completed = number - 1;
-        if (prepared[i].ok && batch_install(&prepared[i])) {
+        if (prepared[i].ok && install_prepared(&prepared[i])) {
             if (replaces_kaihen(prepared[i].package)) {
                 replaced_kaihen = true;
                 if (strcasecmp(prepared[i].package->name, "okaihen") == 0)
@@ -3759,6 +3648,12 @@ static void remove_selected_or_current(HbPackage* current) {
     draw_shop(g_ui);
 }
 
+/* With no package in the list only the list actions (refresh, sort,
+ * category) are offered. */
+static int context_first_option(void) {
+    return visible_package(g_selected) ? 0 : 2;
+}
+
 /* Library packages have an extra action: the apps that use them. */
 static int context_option_count(void) {
     const HbPackage* package = visible_package(g_selected);
@@ -3776,6 +3671,7 @@ static void draw_context(Ui* ui) {
         "Install / Update", "Remove", "Refresh catalogs", sort_option, category_option,
         "Used by apps"
     };
+    const int first_option = context_first_option();
     const int option_count = context_option_count();
     ui_begin(ui);
     ui_clear(ui, COLOR_BACKGROUND);
@@ -3783,7 +3679,7 @@ static void draw_context(Ui* ui) {
     ui_rect(ui, 0, 0, UI_WIDTH, UI_HEIGHT, RGBA8(0, 0, 0, 170));
 
     const int panel_w = 480;
-    const int panel_h = 300 + (option_count - 4) * 48;
+    const int panel_h = 300 + (option_count - first_option - 4) * 48;
     const int panel_x = (UI_WIDTH - panel_w) / 2;
     const int panel_y = (UI_HEIGHT - panel_h) / 2;
     ui_rect(ui, panel_x, panel_y, panel_w, panel_h, COLOR_PANEL);
@@ -3791,8 +3687,8 @@ static void draw_context(Ui* ui) {
     const int title_width = ui_text_width(ui, "Actions", 22);
     ui_text(ui, panel_x + (panel_w - title_width) / 2, panel_y + 22,
             "Actions", 22, COLOR_TEXT);
-    for (int i = 0; i < option_count; i++) {
-        const int y = panel_y + 72 + i * 48;
+    for (int i = first_option; i < option_count; i++) {
+        const int y = panel_y + 72 + (i - first_option) * 48;
         if (i == g_context_selected)
             ui_rect(ui, panel_x + 12, y - 8, panel_w - 24, 40, COLOR_CARD_HOVER);
         const int option_width = ui_text_width(ui, options[i], 17);
@@ -3900,11 +3796,6 @@ static bool append_package(HbPackage package) {
     return true;
 }
 
-static void append_catalog(const HbManifest* source) {
-    for (int i = 0; i < source->count; i++)
-        append_package(source->items[i]);
-}
-
 
 static void repo_cache_path(const char* url, char* out, size_t out_size) {
     u32 hash = 2166136261u;
@@ -3918,18 +3809,8 @@ static void repo_cache_path(const char* url, char* out, size_t out_size) {
 static int validate_cache_file(const char* path, char* err, size_t err_size) {
     HbPackageList list = {0};
     CatalogStats stats;
-    const int catalog_result = catalog_load(path, &list, &stats, err, err_size);
+    const int result = catalog_load(path, &list, &stats, err, err_size);
     hb_list_free(&list);
-    if (catalog_result == 0)
-        return 0;
-    if (catalog_result == -1)
-        return -1;
-
-    HbManifest* manifest = malloc(sizeof(*manifest));
-    if (!manifest)
-        return -1;
-    const int result = manifest_load(path, manifest, err, err_size);
-    free(manifest);
     return result == 0 ? 0 : -1;
 }
 
@@ -3970,92 +3851,36 @@ static int fill_cache(const char* url, const char* cache, bool fetch,
     return 0;
 }
 
-static int resolve_include(const char* base, const char* include,
-                           char* out, size_t out_size) {
-    if (strncmp(include, "https://", 8) == 0 || strncmp(include, "sdmc:", 5) == 0) {
-        if (strlen(include) >= out_size)
-            return -1;
-        strcpy(out, include);
-        return 0;
-    }
-    const char* slash = strrchr(base, '/');
-    if (!slash)
-        return -1;
-    const int written = snprintf(out, out_size, "%.*s%s",
-                                 (int)(slash - base + 1), base, include);
-    return written > 0 && (size_t)written < out_size ? 0 : -1;
-}
-
-static bool load_catalog_file(const char* path, const char* base, bool fetch,
-                              int depth, int* failures, char* err, size_t err_size) {
-    if (depth > 8) {
-        snprintf(err, err_size, "include depth exceeded");
-        return false;
-    }
+static void load_catalog_file(const char* path, int* failures, char* err, size_t err_size) {
     HbPackageList catalog_list = {0};
     CatalogStats catalog_stats;
-    const int catalog_result = catalog_load(path, &catalog_list, &catalog_stats,
-                                            err, err_size);
-    if (catalog_result == 0) {
+    if (catalog_load(path, &catalog_list, &catalog_stats, err, err_size) != 0) {
+        catalog_log("FAIL %s: %s", path, err);
+        (*failures)++;
+    } else {
         for (int i = 0; i < catalog_list.count; i++)
             append_package(catalog_list.items[i]);
         catalog_log("OK %s catalogue packages=%d skipped=%d",
                     path, catalog_stats.packages, catalog_stats.skipped);
-        hb_list_free(&catalog_list);
-        return true;
     }
     hb_list_free(&catalog_list);
-    if (catalog_result == -1) {
-        catalog_log("FAIL %s: %s", path, err);
-        (*failures)++;
-        return false;
-    }
-    /* HbManifest is large; keep it off the stack so the include recursion
-     * does not overflow it as the catalog grows. */
-    HbManifest* manifest = malloc(sizeof(*manifest));
-    if (!manifest) {
-        (*failures)++;
-        return false;
-    }
-    if (manifest_load(path, manifest, err, err_size) != 0) {
-        catalog_log("FAIL %s: %s", path, err);
-        (*failures)++;
-        free(manifest);
-        return false;
-    }
-    catalog_log("OK %s packages=%d includes=%d",
-                path, manifest->count, manifest->include_count);
-    append_catalog(manifest);
+}
 
-    for (int i = 0; i < manifest->include_count; i++) {
-        char included[640];
-        if (resolve_include(base, manifest->includes[i], included, sizeof(included)) != 0) {
-            catalog_log("FAIL resolve %s", manifest->includes[i]);
-            (*failures)++;
-            continue;
-        }
-        if (strncmp(included, "https://", 8) == 0) {
-            char cache[640];
-            repo_cache_path(included, cache, sizeof(cache));
-            if (fill_cache(included, cache, fetch, err, err_size) < 0) {
-                catalog_log("FAIL download %s: %s",
-                            included, err);
-                (*failures)++;
-                continue;
-            }
-            load_catalog_file(cache, included, fetch, depth + 1, failures,
-                              err, err_size);
-        } else {
-            if (access(included, F_OK) != 0) {
-                (*failures)++;
-                continue;
-            }
-            load_catalog_file(included, included, fetch, depth + 1, failures,
-                              err, err_size);
-        }
+static void load_test_repo(int* failures, char* err, size_t err_size) {
+    FILE* file = fopen(TEST_REPO_PATH, "rb");
+    if (!file)
+        return;
+    char url[600] = "";
+    const bool read = fgets(url, sizeof(url), file) != NULL;
+    fclose(file);
+    url[strcspn(url, "\r\n")] = '\0';
+    HbPackage package;
+    if (!read || !test_package_from_url(url, &package, err, err_size)) {
+        catalog_log("FAIL %s: %s", TEST_REPO_PATH, read ? err : "empty");
+        (*failures)++;
+        return;
     }
-    free(manifest);
-    return true;
+    append_package(package);
 }
 
 static void detect_hen(void) {
@@ -4124,39 +3949,11 @@ static void refresh_catalogs(bool fetch) {
     hb_list_free(&g_manifest);
     g_manifest_error[0] = '\0';
     g_cache_corrupt = false;
-    invalidate_visible();
+    invalidate_states();
     path_mkdirs(REPO_CACHE_DIR);
     g_catalog_log = fopen(CACHE_DIR "/catalog.log", "w");
 
-    if (access(MANIFEST_PATH, F_OK) == 0 &&
-        !load_catalog_file(MANIFEST_PATH, MANIFEST_PATH, false, 0, &failures,
-                           error, sizeof(error)))
-        snprintf(g_manifest_error, sizeof(g_manifest_error), "%s", error);
-
-    if (access(TEST_REPO_PATH, F_OK) == 0) {
-        HbManifest* test = malloc(sizeof(*test));
-        if (test && manifest_load(TEST_REPO_PATH, test, error, sizeof(error)) == 0) {
-            for (int i = 0; i < test->count; i++) {
-                test->items[i].target_explicit = false;
-                test->items[i].readme_fallback = true;
-                if (strcmp(test->items[i].version, "test") == 0)
-                    snprintf(test->items[i].version, sizeof(test->items[i].version), "latest");
-                if (strcmp(test->items[i].author, "Git") == 0 ||
-                    strcmp(test->items[i].author, "Miella Selene / Xayah") == 0) {
-                    char owner[128];
-                    char repo[128];
-                    if (github_repo_parts(test->items[i].url, owner, sizeof(owner),
-                                          repo, sizeof(repo)) == 0)
-                        snprintf(test->items[i].author, sizeof(test->items[i].author),
-                                 "%.63s", owner);
-                }
-            }
-            append_catalog(test);
-        } else {
-            failures++;
-        }
-        free(test);
-    }
+    load_test_repo(&failures, error, sizeof(error));
 
     for (int i = 0; i < g_repos.count; i++) {
         if (!g_repos.enabled[i])
@@ -4173,8 +3970,7 @@ static void refresh_catalogs(bool fetch) {
         } else if (fetch) {
             downloaded++;
         }
-        load_catalog_file(cache, g_repos.urls[i], fetch, 0, &failures,
-                          error, sizeof(error));
+        load_catalog_file(cache, &failures, error, sizeof(error));
     }
 
     /* One catalogue that cannot be reached must not make every start
@@ -4306,13 +4102,20 @@ static bool ends_with_ci(const char* text, const char* suffix) {
            strcasecmp(text + text_length - suffix_length, suffix) == 0;
 }
 
-static bool write_test_package(const char* url, char* err, size_t err_size) {
+/* The test repository is a single URL: a GitHub repository (its latest
+ * release is looked up when installing) or a direct asset URL. */
+static bool test_package_from_url(const char* url, HbPackage* package,
+                                  char* err, size_t err_size) {
     if (strchr(url, '"') || strchr(url, '\\') || strchr(url, '\n') || strchr(url, '\r')) {
         snprintf(err, err_size, "URL contains unsupported characters");
         return false;
     }
     if (strncmp(url, "https://", 8) != 0) {
         snprintf(err, err_size, "URL must use https");
+        return false;
+    }
+    if (strlen(url) >= sizeof(package->url)) {
+        snprintf(err, err_size, "URL is too long");
         return false;
     }
 
@@ -4324,29 +4127,43 @@ static bool write_test_package(const char* url, char* err, size_t err_size) {
                         strstr(url, ".tgz") ||
                         strstr(url, ".txz") ||
                         strstr(url, ".nro");
-    char name[64];
-    char asset[128] = "";
+    memset(package, 0, sizeof(*package));
     if (direct) {
-        if (!url_asset_name(url, asset, sizeof(asset))) {
+        if (!url_asset_name(url, package->asset, sizeof(package->asset))) {
             snprintf(err, err_size, "cannot derive an asset name from the URL");
             return false;
         }
-        snprintf(name, sizeof(name), "%.*s",
+        const char* asset = package->asset;
+        snprintf(package->name, sizeof(package->name), "%.*s",
                  (int)(strcspn(asset, ".") ? strcspn(asset, ".") : strlen(asset)), asset);
-        if (!name[0] || strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
-            snprintf(name, sizeof(name), "test-package");
-    } else if (github_repo_name(url, name, sizeof(name)) != 0) {
+        if (!package->name[0] || strcmp(package->name, ".") == 0 ||
+            strcmp(package->name, "..") == 0)
+            snprintf(package->name, sizeof(package->name), "test-package");
+    } else if (github_repo_name(url, package->name, sizeof(package->name)) != 0) {
         snprintf(err, err_size, "not a GitHub repository or direct asset URL");
         return false;
     }
 
-    char author[64] = "Unknown";
+    snprintf(package->title, sizeof(package->title), "%s", package->name);
+    snprintf(package->author, sizeof(package->author), "Unknown");
     char owner[128];
     char repo[128];
     if (github_repo_parts(url, owner, sizeof(owner), repo, sizeof(repo)) == 0)
-        snprintf(author, sizeof(author), "%.63s", owner);
+        snprintf(package->author, sizeof(package->author), "%.63s", owner);
+    snprintf(package->version, sizeof(package->version), "latest");
+    snprintf(package->url, sizeof(package->url), "%s", url);
+    snprintf(package->release, sizeof(package->release), "%s", direct ? "" : "latest");
+    snprintf(package->branch, sizeof(package->branch), "main");
+    package->shortcut = true;
+    package->readme_fallback = true;
+    package->category = HBPKG_CAT_APP;
+    return true;
+}
 
-    const char* release = direct ? "" : "latest";
+static bool write_test_package(const char* url, char* err, size_t err_size) {
+    HbPackage package;
+    if (!test_package_from_url(url, &package, err, err_size))
+        return false;
     char temporary[640];
     snprintf(temporary, sizeof(temporary), TEST_REPO_PATH ".tmp");
     FILE* file = fopen(temporary, "wb");
@@ -4354,31 +4171,14 @@ static bool write_test_package(const char* url, char* err, size_t err_size) {
         snprintf(err, err_size, "cannot create test-repo.json");
         return false;
     }
-    fprintf(file,
-            "{\n"
-            "  \"packages\": [\n"
-            "    {\n"
-            "      \"name\": \"%s\",\n"
-            "      \"title\": \"%s\",\n"
-            "      \"author\": \"%s\",\n"
-            "      \"description\": \"\",\n"
-            "      \"version\": \"latest\",\n"
-            "      \"url\": \"%s\",\n"
-            "      \"release\": \"%s\",\n"
-            "      \"asset\": \"%s\",\n"
-            "      \"branch\": \"main\",\n"
-            "      \"sha256\": \"\"\n"
-            "    }\n"
-            "  ]\n"
-            "}\n",
-            name, name, author, url, release, asset);
+    fprintf(file, "%s\n", url);
     if (fclose(file) != 0) {
         remove(temporary);
         snprintf(err, err_size, "cannot write test-repo.json");
         return false;
     }
     char readme_cache[512];
-    snprintf(readme_cache, sizeof(readme_cache), README_DIR "/%s.txt", name);
+    snprintf(readme_cache, sizeof(readme_cache), README_DIR "/%s.txt", package.name);
     remove(readme_cache);
     remove(TEST_REPO_PATH);
     if (rename(temporary, TEST_REPO_PATH) != 0) {
@@ -4795,7 +4595,7 @@ int main(void) {
         if (g_context_menu) {
             bool changed = false;
             if ((down & HidNpadButton_Up) || key_up) {
-                if (g_context_selected > 0)
+                if (g_context_selected > context_first_option())
                     g_context_selected--;
                 changed = true;
             } else if ((down & HidNpadButton_Down) || key_down) {

@@ -1,0 +1,1 @@
+{"schema_version": 1, "count": 1, "packages": [{"name": "huge", "url": "https://example.com", "asset": "huge.nro", "download_url": "https://example.com/huge.nro", "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "release_tag": "v1", "size": "99999999999999999999999"}]}

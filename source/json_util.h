@@ -25,6 +25,10 @@ int json_object_has(const char* json, const jsmntok_t* tokens, int count,
 int json_object_get(const char* json, const jsmntok_t* tokens, int count, int object,
                     const char* key, char* out, size_t out_size);
 
+/// Like json_object_get, but fails instead of truncating a value that does not fit.
+int json_object_get_strict(const char* json, const jsmntok_t* tokens, int count, int object,
+                           const char* key, char* out, size_t out_size);
+
 /// Finds a boolean value by key in an object.
 int json_object_get_bool(const char* json, const jsmntok_t* tokens, int count, int object,
                          const char* key, bool* out);

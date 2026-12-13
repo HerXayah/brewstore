@@ -10,7 +10,7 @@ typedef struct {
     int skipped;
 } CatalogStats;
 
-/// Loads catalog.json. Returns 0 for a catalogue, -2 when the file is not a
-/// catalogue (legacy manifest), and -1 for an invalid catalogue.
+/// Loads catalog.json, appending its packages to `out`. Returns 0 on success
+/// and -1 with a message in err when the file is not a valid catalogue.
 int catalog_load(const char* path, HbPackageList* out, CatalogStats* stats,
                  char* err, size_t err_size);

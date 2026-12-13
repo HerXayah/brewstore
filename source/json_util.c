@@ -163,8 +163,8 @@ int json_token_skip(const jsmntok_t* tokens, int index, int count) {
     return pos;
 }
 
-int json_object_get(const char* json, const jsmntok_t* tokens, int count, int object,
-                    const char* key, char* out, size_t out_size) {
+static int object_get_impl(const char* json, const jsmntok_t* tokens, int count, int object,
+                           const char* key, char* out, size_t out_size, bool strict) {
     if (object < 0 || object >= count || tokens[object].type != JSMN_OBJECT)
         return -1;
     int pos = object + 1;
@@ -173,10 +173,20 @@ int json_object_get(const char* json, const jsmntok_t* tokens, int count, int ob
         char name[64];
         if (json_token_string(json, &tokens[pos], name, sizeof(name)) == 0 &&
             strcmp(name, key) == 0 && value < count)
-            return json_token_string(json, &tokens[value], out, out_size);
+            return token_string_impl(json, &tokens[value], out, out_size, strict);
         pos = json_token_skip(tokens, value, count);
     }
     return -1;
+}
+
+int json_object_get(const char* json, const jsmntok_t* tokens, int count, int object,
+                    const char* key, char* out, size_t out_size) {
+    return object_get_impl(json, tokens, count, object, key, out, out_size, false);
+}
+
+int json_object_get_strict(const char* json, const jsmntok_t* tokens, int count, int object,
+                           const char* key, char* out, size_t out_size) {
+    return object_get_impl(json, tokens, count, object, key, out, out_size, true);
 }
 
 int json_object_get_bool(const char* json, const jsmntok_t* tokens, int count, int object,
