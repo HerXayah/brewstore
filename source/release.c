@@ -359,12 +359,25 @@ static unsigned long long days_from_civil(int y, unsigned m, unsigned d) {
     return (unsigned long long)(era * 146097 + (int)doe - 719468);
 }
 
+/* "YYYY-MM-DD[THH:MM:SS[.fff][Z|±HH:MM]]" to Unix seconds; 0 when unparsable. */
 static unsigned long long iso_epoch(const char* text) {
-    int y, m, d;
-    if (!text || sscanf(text, "%d-%d-%d", &y, &m, &d) != 3 || m < 1 || m > 12 ||
+    int y, m, d, hh = 0, mm = 0, ss = 0, used = 0;
+    if (!text || sscanf(text, "%d-%d-%d%n", &y, &m, &d, &used) != 3 || m < 1 || m > 12 ||
         d < 1 || d > 31)
         return 0;
-    return days_from_civil(y, (unsigned)m, (unsigned)d) * 86400ULL;
+    long long seconds = (long long)days_from_civil(y, (unsigned)m, (unsigned)d) * 86400;
+    const char* rest = text + used;
+    if ((*rest == 'T' || *rest == ' ') &&
+        sscanf(rest + 1, "%d:%d:%d%n", &hh, &mm, &ss, &used) == 3) {
+        seconds += hh * 3600 + mm * 60 + ss;
+        rest += 1 + used;
+        if (*rest == '.')
+            while (isdigit((unsigned char)*++rest)) {}
+        int oh, om;
+        if ((*rest == '+' || *rest == '-') && sscanf(rest + 1, "%d:%d", &oh, &om) == 2)
+            seconds -= (*rest == '+' ? 1 : -1) * (oh * 3600 + om * 60);
+    }
+    return seconds > 0 ? (unsigned long long)seconds : 0;
 }
 
 static bool prerelease_tag(const char* tag) {
