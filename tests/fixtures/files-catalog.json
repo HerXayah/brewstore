@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "count": 12,
+ "count": 15,
  "packages": [
   {
    "url": "https://github.com/example/libinject",
@@ -262,6 +262,63 @@
     }
    ],
    "marker": "sdmc:/x"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "program-override",
+   "files": [
+    {
+     "from": "switch/x.nro",
+     "to": "sdmc:/switch/x.nro"
+    },
+    {
+     "from": "kaihen/contents/0400000000000036/exefs/rtld",
+     "to": "sdmc:/kaihen/contents/0400000000000036/exefs/rtld"
+    }
+   ],
+   "marker": "sdmc:/switch/x.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "short-program-id",
+   "files": [
+    {
+     "from": "switch/x.nro",
+     "to": "sdmc:/switch/x.nro"
+    },
+    {
+     "from": "kaihen/contents/0400000000000036/exefs/rtld",
+     "to": "sdmc:/kaihen/contents/04000000000036/exefs/rtld"
+    }
+   ],
+   "marker": "sdmc:/switch/x.nro"
+  },
+  {
+   "url": "https://github.com/example/libinject",
+   "release_tag": "v1",
+   "asset": "libinject.zip",
+   "download_url": "https://github.com/example/libinject/releases/download/v1/libinject.zip",
+   "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+   "name": "contents-file",
+   "files": [
+    {
+     "from": "switch/x.nro",
+     "to": "sdmc:/switch/x.nro"
+    },
+    {
+     "from": "kaihen/contents/0400000000000036/exefs/rtld",
+     "to": "sdmc:/kaihen/contents/rtld"
+    }
+   ],
+   "marker": "sdmc:/switch/x.nro"
   }
  ]
 }

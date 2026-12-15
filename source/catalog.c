@@ -138,12 +138,14 @@ static int parse_extract_only(const char* json, const jsmntok_t* tokens, int cou
 }
 
 /* Where a schema may put files: anywhere under sdmc:/switch/, kaiHEN's plugin
- * and module folders, and the package's own folder sdmc:/kaihen/<name>/ (not
- * one of kaiHEN's). A folder (ending in '/') may be the plugin, module or own
- * folder itself; a file needs a name inside it. */
+ * and module folders, a program's LayeredFS folder
+ * sdmc:/kaihen/contents/<16-hex program id>/, and the package's own folder
+ * sdmc:/kaihen/<name>/ (not one of kaiHEN's). A folder (ending in '/') may be
+ * the plugin, module, program or own folder itself; a file needs a name inside
+ * it. */
 static int valid_destination(const char* to, const char* name) {
     static const char* const reserved[] = {
-        "bin", "lib", "config", "logs", "plugins", "modules", "programs"
+        "bin", "lib", "config", "logs", "plugins", "modules", "programs", "contents"
     };
     const size_t length = strlen(to);
     const bool folder = length && to[length - 1] == '/';
@@ -168,6 +170,15 @@ static int valid_destination(const char* to, const char* name) {
         (first == 7 && strncmp(rest, "modules", 7) == 0) ||
         (first == 8 && strncmp(rest, "programs", 8) == 0))
         return 1;
+    if (first == 8 && strncmp(rest, "contents", 8) == 0) {
+        if (!slash)
+            return 0;
+        const char* program = slash + 1;
+        for (int i = 0; i < 16; i++)
+            if (!isxdigit((unsigned char)program[i]))
+                return 0;
+        return program[16] == '/' || (program[16] == '\0' && folder);
+    }
     if (first != strlen(name) || strncasecmp(rest, name, first) != 0)
         return 0;
     for (size_t i = 0; i < sizeof(reserved) / sizeof(reserved[0]); i++)

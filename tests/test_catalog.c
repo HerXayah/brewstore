@@ -156,12 +156,14 @@ int main(void) {
     memset(err, 0, sizeof(err));
     check(catalog_load(FIXTURE_DIR "/files-catalog.json", &catalog_list,
                        &catalog_stats, err, sizeof(err)) == 0 &&
-              catalog_list.count == 1 && catalog_stats.skipped == 11,
-          "schema package kept, unsafe layouts skipped", err);
-    check(catalog_list.count == 1 && catalog_list.items[0].files_count == 4 &&
+              catalog_list.count == 2 && catalog_stats.skipped == 13,
+          "schema packages kept, unsafe layouts skipped", err);
+    check(catalog_list.count == 2 && catalog_list.items[0].files_count == 4 &&
               strcmp(catalog_list.items[0].files[1].from, "libinject/") == 0 &&
               strcmp(catalog_list.items[0].files[1].to, "sdmc:/kaihen/libinject/") == 0,
           "schema files parsed", NULL);
+    check(catalog_list.count == 2 && strcmp(catalog_list.items[1].name, "program-override") == 0,
+          "program LayeredFS destination kept", NULL);
     hb_list_free(&catalog_list);
 
     memset(err, 0, sizeof(err));
