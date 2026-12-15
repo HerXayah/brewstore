@@ -16,7 +16,7 @@ DATA		:=	assets
 INCLUDES	:=	include
 APP_TITLE	:=	brewstore
 APP_AUTHOR	:=	Miella Selene / Xayah
-APP_VERSION	:=	1.6.1
+APP_VERSION	:=	1.6.2
 
 #---------------------------------------------------------------------------------
 # options for code generation
