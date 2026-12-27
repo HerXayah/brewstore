@@ -7,7 +7,7 @@ HEADERS := ../source/manifest.h ../source/json_util.h ../source/path_safe.h ../s
 
 .PHONY: test clean
 
-test: test_catalog test_kaihen_libs test_extract test_version test_file_list test_install_record test_depends test_install test_app_files
+test: test_catalog test_kaihen_libs test_extract test_version test_file_list test_install_record test_depends test_install test_app_files test_tls_errors test_catalog_messages
 	./test_version
 	./test_catalog
 	./test_kaihen_libs
@@ -17,6 +17,8 @@ test: test_catalog test_kaihen_libs test_extract test_version test_file_list tes
 	./test_depends
 	./test_install
 	./test_app_files
+	./test_tls_errors
+	./test_catalog_messages
 
 test_catalog: test_catalog.c $(SOURCES) $(HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_catalog.c $(SOURCES)
@@ -50,5 +52,11 @@ APP_FILES_SOURCES := ../source/migrate.c ../source/nro.c ../source/test_repo.c \
 test_app_files: test_app_files.c $(APP_FILES_SOURCES) ../source/migrate.h ../source/nro.h ../source/test_repo.h
 	$(CC) $(CPPFLAGS) -D_DEFAULT_SOURCE $(CFLAGS) -o $@ test_app_files.c $(APP_FILES_SOURCES)
 
+test_tls_errors: test_tls_errors.c ../source/tls_errors.c ../source/tls_errors.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_tls_errors.c ../source/tls_errors.c
+
+test_catalog_messages: test_catalog_messages.c ../source/catalog_messages.c ../source/catalog_messages.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_catalog_messages.c ../source/catalog_messages.c
+
 clean:
-	rm -f test_catalog test_kaihen_libs test_extract test_version test_file_list test_install_record test_depends test_install test_app_files
+	rm -f test_catalog test_kaihen_libs test_extract test_version test_file_list test_install_record test_depends test_install test_app_files test_tls_errors test_catalog_messages

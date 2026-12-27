@@ -4,6 +4,7 @@
 #include "http.h"
 #include "applog.h"
 #include "github.h"
+#include "tls_errors.h"
 
 #include <switch.h>
 
@@ -301,7 +302,8 @@ static int tls_open(Tls* tls, const char* host, int port, char* err, size_t err_
     }
     rc = sslConnectionDoHandshake(&tls->connection, NULL, NULL, NULL, 0);
     if (R_FAILED(rc)) {
-        set_error(err, err_size, "TLS handshake failed 0x%x", rc);
+        const Result certificate_rc = sslConnectionGetVerifyCertError(&tls->connection);
+        tls_handshake_error(err, err_size, rc, certificate_rc, time(NULL));
         tls_close(tls);
         return -1;
     }
