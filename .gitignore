@@ -20,3 +20,5 @@ tests/test_depends
 tools/catalog_lint
 tests/test_install
 tests/test_app_files
+tests/test_tls_errors
+tests/test_catalog_messages
