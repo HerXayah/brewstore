@@ -15,3 +15,8 @@ tests/test_kaihen_libs
 tests/test_extract
 tests/test_version
 tests/test_file_list
+tests/test_install_record
+tests/test_depends
+tools/catalog_lint
+tests/test_install
+tests/test_app_files
