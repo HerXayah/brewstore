@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Loading the catalogues: repository caches, downloads and the test repository.
 #include "app.h"
+#include "catalog_messages.h"
 
 void catalog_log(const char* format, ...) {
     char line[1024];
@@ -196,6 +197,7 @@ void refresh_catalogs(bool fetch) {
     char error[256] = {0};
     int failures = 0;
     int downloaded = 0;
+    char download_error[256] = "";
     hb_list_free(&g_manifest);
     g_manifest_error[0] = '\0';
     g_cache_corrupt = false;
@@ -214,6 +216,8 @@ void refresh_catalogs(bool fetch) {
         if (cached != 0) {
             catalog_log("FAIL repo %s: %s",
                         g_repos.urls[i], error);
+            if (error[0])
+                snprintf(download_error, sizeof(download_error), "%s", error);
             failures++;
             if (cached < 0)
                 continue;
@@ -241,14 +245,10 @@ void refresh_catalogs(bool fetch) {
     clamp_selection();
 
     if (!g_manifest.count) {
-        if (g_cache_corrupt)
-            set_status("No packages: catalog cache was corrupt; reconnect to refresh.");
-        else if (g_manifest_error[0])
-            set_status("No packages: %s", g_manifest_error);
-        else if (!g_repos.count)
-            set_status("No repositories. Press R to add one.");
-        else
-            set_status("No packages loaded. Press R to add a catalog.");
+        char empty_status[256];
+        catalog_empty_status(empty_status, sizeof(empty_status), g_manifest_error,
+                             download_error, g_repos.count, g_cache_corrupt);
+        set_status("%s", empty_status);
     } else {
         if (g_cache_corrupt)
             set_status("Loaded %d package%s; catalog cache was corrupt.",

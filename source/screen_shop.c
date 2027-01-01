@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Drawing the shop: cards, list rows, buttons and the details panel.
 #include "app.h"
+#include "catalog_messages.h"
 
 void draw_loading(Ui* ui, const char* message) {
     app_log("loading: %s", message);
@@ -283,7 +284,7 @@ void draw_shop_content(Ui* ui) {
 
     if (!g_manifest.count) {
         ui_text(ui, 24, 104, "Nothing here yet", 26, COLOR_TEXT);
-        ui_text(ui, 24, 146, "Press R for a catalog, or ZR for repo actions.", 16, COLOR_MUTED);
+        ui_text(ui, 24, 146, catalog_empty_instructions(), 16, COLOR_MUTED);
         ui_text(ui, 24, 174, REPOS_PATH, 13, COLOR_ACCENT);
     } else if (!selected) {
         ui_text(ui, 24, 104, "Nothing matches this filter", 26, COLOR_TEXT);
